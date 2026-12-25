@@ -218,7 +218,7 @@ drop policy if exists p_events_admin on public.events;
 create policy p_events_admin on public.events for all using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists p_vendors_read on public.vendors;
-create policy p_vendors_read on public.vendors for select using (public.event_role(event_id) is not null);
+create policy p_vendors_read on public.vendors for select using (public.has_role(event_id, array['manager']));  -- holds what each stall was paid
 drop policy if exists p_vendors_write on public.vendors;
 create policy p_vendors_write on public.vendors for all using (public.has_role(event_id, array['manager'])) with check (public.has_role(event_id, array['manager']));
 
@@ -453,6 +453,7 @@ returns void language plpgsql security definer set search_path = public as $$
 begin
   if not has_role(p_event, array['manager']) then raise exception 'not allowed'; end if;
   update attendees set status = 'void' where id = p_attendee and event_id = p_event;
+  update tour_bookings set status = 'cancelled' where attendee_id = p_attendee and event_id = p_event and status = 'booked';  -- frees the tour place (table from 005)
   perform log_action(p_event, 'void_ticket', p_attendee::text, 'ok');
 end $$;
 
@@ -996,6 +997,7 @@ declare p text; k coupon_packs; bad text[] := '{}';
 begin
   ids := '{}'; total := 0;
   foreach p in array coalesce(p_codes, '{}') loop
+    exit when cardinality(bad) >= 5;  -- so one call cannot try thousands of guesses
     k := _pack(p_event, p);
     if k.id is null then perform _wrong(p_event, p); bad := bad || 'One pack is unknown. It may be fake.'::text;
     elsif not k.id = any(ids) then ids := ids || k.id; end if;
@@ -1009,6 +1011,7 @@ begin
 end $$;
 
 -- p_sale: made once on the device for each sale, so sending it again never charges twice. p_at: when a sale saved without internet was made.
+-- In such a late sale the packs are already with the visitors: the good ones count, and the rest come back as a warning.
 create or replace function public.pack_sell(p_event uuid, p_codes text[], p_method text, p_sale uuid, p_at timestamptz default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare done coupon_sales; r record; n int; at_time timestamptz := least(coalesce(p_at, now()), now());
@@ -1021,15 +1024,18 @@ begin
   if done.id is not null then return jsonb_build_object('result','ok','total', done.total, 'count', done.coupon_count, 'method', done.method); end if;
   perform _guess_guard(p_event);
   select * into r from _packs_ready(p_event, p_codes, array['P1000','P500','P200','X100']);
-  if r.problem is not null then return jsonb_build_object('result','error','message', r.problem); end if;
+  if p_at is not null and r.problem is not null then
+    select coalesce(array_agg(id), '{}'), coalesce(sum(amount), 0) into r.ids, r.total from coupon_packs where id = any(r.ids) and status = 'printed' and kind in ('P1000','P500','P200','X100');
+  end if;
+  if r.problem is not null and (p_at is null or cardinality(r.ids) = 0) then return jsonb_build_object('result','error','message', r.problem); end if;
   if cardinality(r.ids) = 0 then return jsonb_build_object('result','error','message','No packs to sell.'); end if;
   insert into coupon_sales(id, event_id, sold_by, method, total, coupon_count, created_at) values (p_sale, p_event, auth.uid(), p_method, r.total, 0, at_time);
   update coupon_packs set status = 'active', reason = 'sale', sale_id = p_sale, active_by = auth.uid(), active_at = at_time where id = any(r.ids);
   update coupons set status = 'sold', sale_id = p_sale, sold_by = auth.uid(), sold_at = at_time where pack_id = any(r.ids);
   get diagnostics n = row_count;
   update coupon_sales set coupon_count = n where id = p_sale;
-  perform log_action(p_event, 'pack_sell', (select string_agg(label, ' ' order by label) from coupon_packs where id = any(r.ids)), 'ok', jsonb_build_object('total', r.total, 'method', p_method, 'sale', p_sale));
-  return jsonb_build_object('result','ok','total', r.total, 'count', n, 'method', p_method);
+  perform log_action(p_event, 'pack_sell', (select string_agg(label, ' ' order by label) from coupon_packs where id = any(r.ids)), 'ok', jsonb_build_object('total', r.total, 'method', p_method, 'sale', p_sale, 'problem', r.problem));
+  return jsonb_strip_nulls(jsonb_build_object('result','ok','total', r.total, 'count', n, 'method', p_method, 'warning', r.problem));
 end $$;
 
 -- What a coupon or pack is, without changing it.
@@ -1063,6 +1069,7 @@ begin
   if done.id is not null then return jsonb_build_object('result','ok','kind', done.kind, 'total', done.total, 'count', done.coupon_count); end if;
   perform _guess_guard(p_event);
   foreach p in array coalesce(p_coupons,'{}') loop
+    exit when cardinality(bad) >= 5;  -- so one call cannot try thousands of guesses
     c := _pack_coupon(p_event, p);
     if c.id is null then perform _wrong(p_event, p); bad := bad || 'One coupon is unknown. It may be fake.'::text;
     elsif not c.id = any(ids) then ids := ids || c.id; end if;
@@ -1153,14 +1160,19 @@ begin
   return _use_coupon(p_event, p_vendor, p_code, p_scan);
 end $$;
 
-create or replace function public.stall_tray(p_event uuid, p_vendor uuid, p_box text, p_n10 int, p_n20 int)
+create or replace function public.stall_tray(p_event uuid, p_vendor uuid, p_box text, p_n10 int, p_n20 int, p_replace boolean default false)
 returns void language plpgsql security definer set search_path = public as $$
 declare b text := upper(left(trim(coalesce(p_box,'')), 20));
 begin
   if not has_role(p_event, array['manager','counter']) then raise exception 'not allowed'; end if;
   perform _stall_open(p_event, p_vendor);
+  perform pg_advisory_xact_lock(hashtext('tray' || p_vendor::text || b));
   if b = '' then raise exception 'Enter the tray number, like 1.'; end if;
   if p_n10 is null or p_n20 is null or p_n10 not between 0 and 5000 or p_n20 not between 0 and 5000 then raise exception 'Enter how many Rs 10 and Rs 20 coupons there are. Use 0 for none.'; end if;
+  -- Two people may count at once: a tray number that exists is only changed on purpose. The same save sent twice is fine.
+  if not coalesce(p_replace, false) and exists (select 1 from stall_trays where vendor_id = p_vendor and box = b and (n10, n20, counted_by) is distinct from (p_n10, p_n20, auth.uid())) then
+    raise exception 'Tray % is already counted. Use Change next to it, or another tray number.', b;
+  end if;
   insert into stall_trays(vendor_id, box, n10, n20, counted_by) values (p_vendor, b, p_n10, p_n20, auth.uid())
     on conflict (vendor_id, box) do update set n10 = excluded.n10, n20 = excluded.n20, counted_by = excluded.counted_by, counted_at = now();
   perform log_action(p_event, 'stall_tray', b, 'ok', jsonb_build_object('vendor', p_vendor, 'n10', p_n10, 'n20', p_n20));
@@ -1223,7 +1235,7 @@ begin
   select * into v from vendors where id = p_vendor and event_id = p_event for update;
   if v.id is null then raise exception 'Choose the stall.'; end if;
   if p_undo then
-    update vendors set paid_at = null, paid_by = null, paid_amount = null where id = v.id;
+    update vendors set paid_at = null, paid_by = null where id = v.id;  -- paid_amount stays, so the screen can say what was already paid
     perform log_action(p_event, 'stall_pay', v.name, 'opened again', jsonb_build_object('was', v.paid_amount));
     return;
   end if;
@@ -1285,10 +1297,10 @@ end $$;
 
 -- Only signed-in users may call the app functions, and nobody the helpers.
 revoke execute on function public.create_packs(uuid,text,int), public.packs_list(uuid), public.pack_sell(uuid,text[],text,uuid,timestamptz), public.pack_look(uuid,text),
-  public.coupon_return(uuid,text[],text[],uuid), public.stall_accept(uuid,text,uuid), public.stall_count(uuid,uuid,text,uuid), public.stall_tray(uuid,uuid,text,int,int),
+  public.coupon_return(uuid,text[],text[],uuid), public.stall_accept(uuid,text,uuid), public.stall_count(uuid,uuid,text,uuid), public.stall_tray(uuid,uuid,text,int,int,boolean),
   public.stall_change(uuid,uuid,text), public.stall_copy(uuid,uuid,uuid,int,text), public.stall_pay(uuid,uuid,int,boolean), public.stall_list(uuid), public.coupon_report(uuid) from public, anon;
 grant execute on function public.create_packs(uuid,text,int), public.packs_list(uuid), public.pack_sell(uuid,text[],text,uuid,timestamptz), public.pack_look(uuid,text),
-  public.coupon_return(uuid,text[],text[],uuid), public.stall_accept(uuid,text,uuid), public.stall_count(uuid,uuid,text,uuid), public.stall_tray(uuid,uuid,text,int,int),
+  public.coupon_return(uuid,text[],text[],uuid), public.stall_accept(uuid,text,uuid), public.stall_count(uuid,uuid,text,uuid), public.stall_tray(uuid,uuid,text,int,int,boolean),
   public.stall_change(uuid,uuid,text), public.stall_copy(uuid,uuid,uuid,int,text), public.stall_pay(uuid,uuid,int,boolean), public.stall_list(uuid), public.coupon_report(uuid) to authenticated;
 revoke execute on function public._code4(), public._token(), public._typed(text), public._pack_coupon(uuid,text), public._pack(uuid,text), public._guess_guard(uuid), public._wrong(uuid,text),
   public._packs_ready(uuid,text[],text[]), public._stall_open(uuid,uuid), public._use_coupon(uuid,uuid,text,uuid), public._stall_money(uuid) from public, anon, authenticated;
@@ -1326,8 +1338,9 @@ language sql stable set search_path = public as $$ select to_char(p at time zone
 create or replace function public._tour_taken(p_tour uuid) returns int
 language sql stable security definer set search_path = public as $$ select count(*)::int from tour_bookings where tour_id = p_tour and status in ('booked','arrived') $$;
 
--- Makes or changes the timetable. Guides take turns in the order given. Tours with bookings are never removed.
-create or replace function public.tour_make(p_event uuid, p_first time, p_last time, p_break_from time, p_break_to time, p_minutes int, p_capacity int, p_walk_ups int, p_guides uuid[])
+-- Makes or changes the timetable. Tours with bookings are never removed, and tours that have started are left alone.
+-- Guides take turns in the order given. p_turns false: tours keep the guide they have, for example after the lead swapped one.
+create or replace function public.tour_make(p_event uuid, p_first time, p_last time, p_break_from time, p_break_to time, p_minutes int, p_capacity int, p_walk_ups int, p_guides uuid[], p_turns boolean default true)
 returns int language plpgsql security definer set search_path = public as $$
 declare d date; t time; n int := 0; mins int[]; m int; keep timestamptz[] := '{}'; at_ timestamptz; bad text;
 begin
@@ -1347,13 +1360,15 @@ begin
     keep := keep || ((d + t) at time zone 'Asia/Kathmandu');
   end loop;
   perform 1 from tours where event_id = p_event order by id for update;
-  select string_agg(_tour_time(starts_at), ', ' order by starts_at) into bad from tours x where event_id = p_event
+  select string_agg(_tour_time(starts_at), ', ' order by starts_at) into bad from tours x where event_id = p_event and starts_at > now()
     and case when starts_at = any(keep) then _tour_taken(id) > p_capacity else _tour_taken(id) > 0 end;
   if bad is not null then raise exception 'People are booked on: %. Move them first.', bad; end if;
-  delete from tours where event_id = p_event and not starts_at = any(keep);
+  delete from tours where event_id = p_event and starts_at > now() and not starts_at = any(keep);
   foreach at_ in array keep loop
     insert into tours(event_id, starts_at, minutes, capacity, walk_ups, guide_id) values (p_event, at_, p_minutes, p_capacity, p_walk_ups, p_guides[n % greatest(cardinality(p_guides), 1) + 1])
-      on conflict (event_id, starts_at) do update set minutes = excluded.minutes, capacity = excluded.capacity, walk_ups = excluded.walk_ups, guide_id = excluded.guide_id;
+      on conflict (event_id, starts_at) do update set minutes = excluded.minutes, capacity = excluded.capacity, walk_ups = excluded.walk_ups,
+        guide_id = case when p_turns is false and tours.guide_id = any(p_guides) then tours.guide_id else excluded.guide_id end
+      where tours.starts_at > now();
     n := n + 1;
   end loop;
   perform log_action(p_event, 'tour_make', '', 'ok', jsonb_build_object('tours', n, 'places', p_capacity));
@@ -1449,6 +1464,6 @@ begin
   perform log_action(p_event, 'tour_set', _tour_time(t.starts_at), case when t.closed then 'closed' else 'open' end);
 end $$;
 
-revoke execute on function public.tour_make(uuid,time,time,time,time,int,int,int,uuid[]), public.tour_list(uuid), public.tour_book(uuid,uuid,text,uuid,uuid,boolean), public.tour_mark(uuid,uuid,text), public.tour_set(uuid,uuid,boolean,uuid) from public, anon;
-grant execute on function public.tour_make(uuid,time,time,time,time,int,int,int,uuid[]), public.tour_list(uuid), public.tour_book(uuid,uuid,text,uuid,uuid,boolean), public.tour_mark(uuid,uuid,text), public.tour_set(uuid,uuid,boolean,uuid) to authenticated;
+revoke execute on function public.tour_make(uuid,time,time,time,time,int,int,int,uuid[],boolean), public.tour_list(uuid), public.tour_book(uuid,uuid,text,uuid,uuid,boolean), public.tour_mark(uuid,uuid,text), public.tour_set(uuid,uuid,boolean,uuid) from public, anon;
+grant execute on function public.tour_make(uuid,time,time,time,time,int,int,int,uuid[],boolean), public.tour_list(uuid), public.tour_book(uuid,uuid,text,uuid,uuid,boolean), public.tour_mark(uuid,uuid,text), public.tour_set(uuid,uuid,boolean,uuid) to authenticated;
 revoke execute on function public._tour_time(timestamptz), public._tour_taken(uuid) from public, anon, authenticated;

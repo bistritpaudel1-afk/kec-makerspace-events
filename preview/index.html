@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-CRqz1qps9q588nJbMPYaSEzsDHnjjaLSKt5HIJY2MpE=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-++nzuTWk23Lnr2Taia2gcf1LWUD+n3eonHEO9yNhp1s='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-pjBi9JpsCmsI7scXloS5TR8XcCFtGnkWFk2RmUpu04M=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-++nzuTWk23Lnr2Taia2gcf1LWUD+n3eonHEO9yNhp1s='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -10410,7 +10410,8 @@ const SCREENS = {
       try {
         const o = old ? await inEvent('coupon_redeem', { p_payload: code }) : await inEvent('stall_accept', { p_code: code, p_scan: id }, 7000), what = [o.label, o.name, o.price > 0 && rs(o.price)].filter(Boolean).join(' · ');
         delete ids[code]; tabStore.set('unsure:' + ev.id, ids);
-        if (o.result === 'ok' || (old && again && o.result === 'already' && o.by_me)) { result('ok', 'Accepted', what, old ? 'Serve the customer.' : 'Put it in the sealed box.'); totals(); }
+        if (!old && again && o.result === 'ok') { result('warn', 'Scanned here before', what, 'If this number is already in your "not scanned" envelope, this one is a copy. Do not accept it.', 'If not, put it in the sealed box.'); totals(); }
+        else if (o.result === 'ok' || (old && again && o.result === 'already' && o.by_me)) { result('ok', 'Accepted', what, old ? 'Serve the customer.' : 'Put it in the sealed box.'); totals(); }
         else if (o.result === 'tray') result('ok', 'Real', what, 'Keep it in the tray and use it as change.');
         else if (o.result === 'already') result('warn', 'Already used', what, `Used at ${time(o.used_at)}${o.used_vendor ? ' at ' + o.used_vendor : ''}`, 'Do not accept.');
         else if (o.result === 'unsold') result('warn', 'Not sold yet', what, 'Ask the visitor to go to the coupon counter. Do not accept it yet.');
@@ -10418,7 +10419,7 @@ const SCREENS = {
         else if (o.result === 'wrong_vendor') result('warn', 'Wrong stall', what, `This is served at ${o.vendor}.`);
         else result('bad', 'Do not accept', o.message, what);
       } catch (e) {
-        gate.forget(code);
+        gate.forget(code); if (!old && !(e instanceof Offline)) { delete ids[code]; tabStore.set('unsure:' + ev?.id, ids); }
         if (!(e instanceof Offline)) result('bad', "Couldn't check", e.message, 'Keep the coupon and try again.');
         else if (old) result('warn', "Couldn't check", 'No connection.', "Don't serve yet. Scan the same coupon again.");
         else result('warn', 'No connection', 'Check the paper and the stamp.', 'If they look real, serve, and put this coupon in the "not scanned" envelope.');
@@ -10442,7 +10443,7 @@ const SCREENS = {
     const box = h('div'), [dl] = input("This phone's name (shown on scans)", keep.get('device'), { oninput: (e) => keep.set('device', e.target.value.slice(0, 40)) });
     view.append(head(ev.name, [me.email, roleName(ev.role), ev.label].filter(Boolean).join(' · ')), dl, h('div', { className: 'row' }, me.events.length > 1 && h('button', { onclick: pickEvent }, 'Switch event'), h('button', { onclick: () => {
       if (!unsent()) return signOut(); const a = Object.keys(scans.waiting()).length, b = packSales.mine().length;
-      dialog('Not everything is sent yet', [a > 0 && h('p', {}, `Entry scans waiting: ${a}. If you sign out now, they wait until a Registration Desk person signs in on this phone.`), b > 0 && h('p', {}, `Coupon sales waiting: ${b}. If you sign out now, they wait until you sign in on this phone again.`)].filter(Boolean), h('button', { className: 'danger', onclick: () => signOut() }, 'Sign out anyway'), closeButton('Stay signed in'));
+      dialog('Not everything is sent yet', [a > 0 && h('p', {}, `Entry scans waiting: ${a}. If you sign out now, they wait until a Registration Desk person signs in on this phone.`), b > 0 && h('p', {}, `Coupon sales waiting: ${b}. If you sign out now, they wait until you sign in on this phone again with the Coupon Counter job.`)].filter(Boolean), h('button', { className: 'danger', onclick: () => signOut() }, 'Sign out anyway'), closeButton('Stay signed in'));
     } }, 'Sign out')), box);
     if (isManager()) inEvent('recent_activity', { p_limit: 60 }).then((l) => show(box, h('h2', {}, 'Recent activity'), l.map((x) => h('p', {}, h('b', {}, `${time(x.at)} · ${x.who}`), h('br'), `${x.action.replace(/_/g, ' ')} ${x.ref} → ${x.result}`)))).catch(() => {});
   },
@@ -10482,7 +10483,9 @@ const packSales = {
       if (id === this.now) continue;
       let o; try { o = await this.post(id, s, true); } catch { break; } // any failure keeps the sale for the next try
       if (ev?.id !== event || me?.user_id !== person) break; // sent again later, which is harmless
-      if (o.result !== 'ok') keep.set(this.bad(), [...this.problems(), `Sale at ${time(s.at)} (${s.labels.join(', ')}, ${rs(s.total)} ${s.method === 'cash' ? 'cash' : 'eSewa'}) was not accepted: ${o.message} Tell a manager.`]);
+      const sale = `Sale at ${time(s.at)} (${s.labels.join(', ')}, ${rs(s.total)} ${s.method === 'cash' ? 'cash' : 'eSewa'})`;
+      if (o.result !== 'ok') keep.set(this.bad(), [...this.problems(), `${sale} was not accepted: ${o.message} Tell a manager.`]);
+      else if (o.total !== s.total) keep.set(this.bad(), [...this.problems(), `${sale}: only ${rs(o.total)} was recorded. ${o.warning || 'One pack had a problem.'} Tell a manager.`]);
       this.drop(id);
     } } finally { this.sending = false; }
   },
@@ -10520,6 +10523,7 @@ function sellPacks(box) {
       if (o.result === 'ok') { msg.textContent = ''; result('ok', 'Sold', what, method === 'cash' ? 'Cash' : 'eSewa', 'Hand over the coupons. Keep the cover.'); totals(); }
       else { cart.push(...sold); result('bad', 'Not sold', o.message); }
     } catch (e) {
+      if (!ev) { packSales.now = null; return result('warn', 'Sold, saved here', what, 'Hand over the coupons.', 'Sign in again to send this sale.'); } // the sign-in ended during the sale
       if (e instanceof Offline) result('warn', 'Sold, saved here', what, 'No connection. Hand over the coupons.', 'Write the pack numbers on the paper list too. Do not sell them again.');
       else { packSales.drop(id); cart.push(...sold); result('bad', 'Not sold', e.message); }
     }
@@ -10550,13 +10554,18 @@ function takeBack(box) {
     checking.delete(code);
   };
   function finish() {
+    if (checking.size) { msg.textContent = 'Wait, still checking a coupon.'; return; }
     const swap = out.length > 0, a = sum(inn), key = [...inn, ...out].map((c) => c.label).sort().join();
-    let job = tabStore.get('return:' + ev.id, {}); if (job.key !== key) job = { key, id: uuid() }; tabStore.set('return:' + ev.id, job); // the same id again is never paid twice
+    let job = tabStore.get('return:' + ev.id, {}); if (job.key !== key) job = { key, id: uuid() }; Object.assign(job, { inn: [...inn], out: [...out] }); // the same id again is never paid twice
     const d = dialog(swap ? `Exchange ${rs(a)}?` : `Give back ${rs(a)} in cash?`, [h('p', {}, `Coupons coming back: ${inn.length}. Punch a hole in each one, in front of the visitor.`), h('p', {}, swap ? 'Then give: ' + out.map((c) => c.label).join(', ') : 'No refunds for stall staff.')], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
-      const o = await inEvent('coupon_return', { p_coupons: inn.map((c) => c.code), p_packs: out.map((c) => c.code), p_id: job.id }); if (o.result !== 'ok') throw new Error(o.message);
+      const store = 'return:' + ev.id; tabStore.set(store, job); // kept until there is an answer, so a reload or another tab cannot lose it
+      try { const o = await inEvent('coupon_return', { p_coupons: inn.map((c) => c.code), p_packs: out.map((c) => c.code), p_id: job.id }); if (o.result !== 'ok') throw new Error(o.message); }
+      catch (e) { if (!(e instanceof Offline)) tabStore.set(store, {}); throw e; }
     }, () => { inn.length = out.length = 0; tabStore.set('return:' + ev.id, {}); draw(); result('ok', swap ? 'Exchanged' : `Give ${rs(a)}`, swap ? 'Hand over the new coupons.' : 'In cash'); }) }, 'Done, all punched'));
   }
-  box.append(head('Exchange or refund', 'Needs internet'), camera(add, { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon or cover', add)), msg, body); draw();
+  box.append(head('Exchange or refund', 'Needs internet'), camera(add, { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon or cover', add)), msg, body);
+  const open = tabStore.get('return:' + ev.id, {}); if (open.inn) { inn.push(...open.inn); out.push(...open.out); msg.textContent = 'This was not finished: no answer came. Tap the button below again. It is never paid twice.'; }
+  draw();
 }
 
 function countStalls(box) {
@@ -10569,20 +10578,20 @@ function countStalls(box) {
     show(trays, v.trays.map((t) => lineCard('Tray ' + t.box, `Rs 10 × ${t.n10}, Rs 20 × ${t.n20} = ${rs(t.n10 * 10 + t.n20 * 20)}`, !v.paid && h('button', { onclick: () => tray(t) }, 'Change'))), !v.paid && h('button', { onclick: () => tray() }, v.trays.length ? '+ Another tray' : 'Enter the tray count'));
     if (!isManager()) return;
     const row = (a, b, strong) => h('div', { className: 'row sum' }, h('span', { className: 'grow' }, a), h(strong ? 'b' : 'span', {}, b));
-    show(money, h('h2', {}, 'Payment'), row('Rs 50 and Rs 100 scanned', rs(v.scanned)), row('In the trays', rs(v.tray)), v.copies > 0 && row('Copies approved', rs(v.copies)), v.change > 0 && row('Change we gave them', '− ' + rs(v.change)), row('Sales', rs(v.gross), true), row(`Makerspace share ${Number(v.share_percent)}%`, '− ' + rs(v.makerspace_share)), row('Pay the stall', rs(v.payout), true),
+    show(money, h('h2', {}, 'Payment'), row('Rs 50 and Rs 100 scanned', rs(v.scanned)), row('In the trays', rs(v.tray)), v.copies > 0 && row('Copies approved', rs(v.copies)), v.change > 0 && row('Change we gave them', '− ' + rs(v.change)), row('Sales', rs(v.gross), true), row(`Makerspace share ${Number(v.share_percent)}%`, '− ' + rs(v.makerspace_share)), row('Pay the stall', rs(v.payout), true), !v.paid && v.paid_amount != null && row('Already paid before', '− ' + rs(v.paid_amount)), !v.paid && v.paid_amount != null && row(v.payout < v.paid_amount ? 'Collect from the stall now' : 'Pay now', rs(Math.abs(v.payout - v.paid_amount)), true),
       ...v.copy_list.map((c) => lineCard('Copy approved: ' + rs(c.amount), c.note, !v.paid && h('button', { 'aria-label': 'Take back: ' + c.note, onclick: async (e) => { e.target.disabled = true; try { await inEvent('stall_copy', { p_vendor: v.id, p_id: c.id, p_amount: 0, p_note: c.note }); } catch (x) { err.textContent = x.message; } soon(); } }, '✕'))),
       v.tray_missing && h('p', { className: 'bad' }, 'Enter the tray count before paying. This stall was given change.'),
-      v.paid ? [h('p', { className: 'big' }, `Paid ${rs(v.paid_amount)}`), h('button', { className: 'danger', onclick: () => pay(v, true) }, 'Open again to correct')] : [h('div', { className: 'chips' }, h('button', { onclick: () => copy(v) }, 'Approve a copy')), h('button', { className: 'main', disabled: v.tray_missing || v.payout < 0, onclick: () => pay(v, false) }, `Mark as paid: ${rs(v.payout)}`)]);
+      v.paid ? [h('p', { className: 'big' }, `Paid ${rs(v.paid_amount)}`), h('button', { className: 'danger', onclick: () => pay(v, true) }, 'Open again to correct')] : [h('div', { className: 'chips' }, h('button', { onclick: () => copy(v) }, 'Approve a copy')), h('button', { className: 'main', disabled: v.tray_missing || v.payout < 0, onclick: () => pay(v, false) }, v.paid_amount != null ? 'Mark as settled' : `Mark as paid: ${rs(v.payout)}`)]);
   }
   const done = async () => { if (await load()) openStall(picked); };
-  function pay(v, undo) { const d = dialog(undo ? 'Open this stall again?' : `Paid ${rs(v.payout)} to ${v.name}?`, [h('p', {}, undo ? `It was paid ${rs(v.paid_amount)}. After correcting, pay or collect only the difference.` : 'Finish this only when every envelope and tray is counted. Both of you sign the counting sheet.')], closeButton('Cancel'), h('button', { className: undo ? 'danger' : 'main', onclick: () => d.run(() => inEvent('stall_pay', { p_vendor: v.id, p_expected: v.payout, p_undo: undo }), done) }, undo ? 'Open again' : 'Yes, paid')); }
+  function pay(v, undo) { const d = dialog(undo ? 'Open this stall again?' : v.paid_amount == null ? `Paid ${rs(v.payout)} to ${v.name}?` : `${v.payout < v.paid_amount ? 'Collected' : 'Paid'} ${rs(Math.abs(v.payout - v.paid_amount))} ${v.payout < v.paid_amount ? 'from' : 'more to'} ${v.name}?`, [h('p', {}, undo ? `It was paid ${rs(v.paid_amount)}. After correcting, pay or collect only the difference.` : 'Finish this only when every envelope and tray is counted. Both of you sign the counting sheet.')], closeButton('Cancel'), h('button', { className: undo ? 'danger' : 'main', onclick: () => d.run(() => inEvent('stall_pay', { p_vendor: v.id, p_expected: v.payout, p_undo: undo }), done) }, undo ? 'Open again' : 'Yes, paid')); }
   function copy(v) { const id = uuid(), [al, amount] = input('Amount in Rs', '', { inputMode: 'numeric' }), [nl, note] = input('Coupon number and why', '', { maxLength: 100 }), d = dialog('Approve a copy', [h('p', {}, 'Do this only when the paper and the stamp look real.'), al, nl], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(() => inEvent('stall_copy', { p_vendor: v.id, p_id: id, p_amount: whole(amount), p_note: note.value }), soon) }, 'Approve')); }
   const whole = (i) => { if (!/^\d{1,5}$/.test(i.value.trim())) throw new Error('Enter whole numbers only. Use 0 for none.'); return Number(i.value); };
   function tray(t) {
     const v = now(), used = v.trays.map((x) => Number(x.box)).filter(Boolean), [bl, no] = input('Tray number', t?.box || String(Math.max(0, ...used) + 1), { disabled: !!t }), [al, a] = input('How many Rs 10 coupons', t ? String(t.n10) : '', { inputMode: 'numeric' }), [cl, c] = input('How many Rs 20 coupons', t ? String(t.n20) : '', { inputMode: 'numeric' });
     const d = dialog(t ? 'Count tray ' + t.box + ' again' : 'Tray count', [h('p', {}, 'Count everything in the tray, also the change that is left.'), bl, al, cl], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
       if (!t && v.trays.some((x) => same(x.box, no.value.trim()))) throw new Error('This tray is already counted. Use Change next to it.');
-      await inEvent('stall_tray', { p_vendor: v.id, p_box: no.value, p_n10: whole(a), p_n20: whole(c) });
+      await inEvent('stall_tray', { p_vendor: v.id, p_box: no.value, p_n10: whole(a), p_n20: whole(c), p_replace: !!t }).catch((e) => { soon(); throw e; });
     }, soon) }, 'Save'));
   }
   function change(v, code, label) { const d = dialog('Give change to ' + v.name + '?', [h('p', {}, `${label}, Rs 300 in small coupons. It is taken off when the stall is paid.`)], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => { const o = await inEvent('stall_change', { p_vendor: v.id, p_code: code }); if (o.result !== 'ok') throw new Error(o.message); }, () => { result('ok', 'Change given', label, v.name); soon(); }) }, 'Give it')); }
@@ -10659,9 +10668,9 @@ function toursScreen() {
     const scan = (code) => { if (code.startsWith('MSE1:') && !code.startsWith('MSE1:T:')) return result('bad', 'Not a ticket', 'Scan the ticket QR.'); if (code.startsWith('MSE1:') || /^[a-z]+-\d+$/i.test(code)) book(code, null); else result('bad', 'Not a ticket', 'Use the ticket QR, or a number like KMM-0012.'); };
     const [sl, q] = input('Or search by name', '', { type: 'search' }); let timer, turn = 0; leave.push(() => clearTimeout(timer));
     q.oninput = () => { clearTimeout(timer); timer = setTimeout(async () => { const mine = ++turn, v = q.value.trim(); if (v.length < 2) return found.replaceChildren(); try { const l = await inEvent('search_attendees', { p_q: v, p_limit: 12 }); if (mine === turn) show(found, l.length ? l.filter((p) => p.status !== 'void').map((p) => h('button', { className: 'card', onclick: () => book(null, p.id) }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, `${p.ticket_no} · ${p.category}`)), h('span', { className: 'pill' }, 'Book'))) : h('p', {}, 'Nobody found.')); } catch (e) { msg.textContent = e.message; } }, 300); };
-    const t0 = get(), can = !over(t0) && !t0.closed && (crew || !begun(t0));
+    const usable = (t) => !over(t) && !t.closed && (crew || !begun(t)), t0 = get(), can = usable(t0);
     draw = () => {
-      const t = get(); if (!t) return list(); const came = t.people.filter((p) => p.status === 'arrived').length;
+      const t = get(); if (!t) return list(); if (usable(t) !== can) return openTour(id); const came = t.people.filter((p) => p.status === 'arrived').length;
       show(info, h('p', { className: 'big' }, `${t.closed ? 'Closed · ' : ''}${t.taken} of ${t.capacity} booked${crew ? ` · ${came} here` : ''}`), h('p', { className: 'soft' }, `Guide: ${t.guide || 'nobody yet'}${!crew && t.walk_ups ? `. ${t.walk_ups} places are kept for people who walk up.` : ''}`),
         boss && h('div', { className: 'chips' }, data.guides.map((g) => h('button', { 'aria-pressed': String(g.id === t.guide_id), onclick: (e) => act('tour_set', { p_tour: id, p_closed: t.closed, p_guide: g.id }, e) }, g.name)), h('button', { className: t.closed ? '' : 'danger', onclick: (e) => act('tour_set', { p_tour: id, p_closed: !t.closed, p_guide: t.guide_id }, e) }, t.closed ? 'Open this tour' : 'Close this tour')),
         t.closed && t.taken > 0 && h('p', { className: 'bad' }, `Still booked here: ${t.taken}. Move them to another time.`));
@@ -10677,9 +10686,9 @@ function toursScreen() {
     const last = data.tours.at(-1), first = data.tours[0], hhmm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kathmandu', hour: '2-digit', minute: '2-digit' }), f = (l, v, p = {}) => input(l, v, p), t = { type: 'time' }, n = { inputMode: 'numeric' };
     const gap = data.tours.map((x, k, l) => [x.ends_at, l[k + 1]?.starts_at]).find(([p, q]) => q && new Date(q) - new Date(p) > 60000);
     const [a, first_] = f('First tour starts', first ? hhmm(first.starts_at) : '11:00', t), [b, last_] = f('Last tour starts', last ? hhmm(last.starts_at) : '', t), [c, from] = f('Break from (empty for no break)', gap ? hhmm(gap[0]) : '', t), [e, to] = f('Break until', gap ? hhmm(gap[1]) : '', t), [g, cap] = f('How many people fit safely', String(first?.capacity ?? 10), n), [i, walk] = f('Of these, kept for walk ups', String(first?.walk_ups ?? 2), n);
-    const guides = choices(data.guides.map((x) => x.name), data.guides.map((x) => x.name)), d = dialog('Timetable', [h('p', { className: 'soft' }, 'One tour every 15 minutes. The guides take turns. Bookings stay.'), a, b, c, e, g, i, h('h2', {}, 'Guides'), data.guides.length ? guides : h('p', { className: 'bad' }, 'Nobody has the job Tour Guide yet. You can still make the timetable and add guides later.')], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
+    const guides = choices(data.guides.map((x) => x.name), data.guides.map((x) => x.name)), KEEP = 'Keep each tour\'s guide', turns = choices([KEEP, 'Take turns again'], [KEEP], true), d = dialog('Timetable', [h('p', { className: 'soft' }, 'One tour every 15 minutes. The guides take turns. Bookings stay, and tours that have started do not change.'), a, b, c, e, g, i, h('h2', {}, 'Guides'), data.guides.length ? guides : h('p', { className: 'bad' }, 'Nobody has the job Tour Guide yet. You can still make the timetable and add guides later.'), first && data.guides.length > 0 && turns].filter(Boolean), closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
       if (!first_.value || !last_.value) throw new Error('Enter the first and the last tour time.'); if (![cap, walk].every((x) => /^\d{1,3}$/.test(x.value.trim()))) throw new Error('Enter whole numbers.');
-      await inEvent('tour_make', { p_first: first_.value, p_last: last_.value, p_break_from: from.value || null, p_break_to: to.value || null, p_minutes: 15, p_capacity: Number(cap.value), p_walk_ups: Number(walk.value), p_guides: data.guides.filter((x) => guides.chosen().includes(x.name)).map((x) => x.id) });
+      await inEvent('tour_make', { p_first: first_.value, p_last: last_.value, p_break_from: from.value || null, p_break_to: to.value || null, p_minutes: 15, p_capacity: Number(cap.value), p_walk_ups: Number(walk.value), p_guides: data.guides.filter((x) => guides.chosen().includes(x.name)).map((x) => x.id), p_turns: !first || turns.chosen()[0] !== KEEP });
     }, load) }, 'Save'));
   }
   function printTours() {
@@ -10778,8 +10787,8 @@ const canScan = () => !!ev && ['admin', 'manager', 'desk'].includes(ev.role);
 /** Scans can only be sent by someone who may scan. If this person can't, say so on every screen. */
 function strand() {
   const n = canScan() ? 0 : keep.keys('wait:').reduce((t, k) => t + Object.keys(keep.get(k, {})).length, 0);
-  const others = [...new Set(keep.keys('sales:').flatMap((k) => Object.values(keep.get(k, {}))).filter((s) => s.user !== me?.user_id).map((s) => s.who))];
-  const text = [n && `Entry scans on this phone not sent yet: ${n}. A Registration Desk person must sign in here to send them.`, others.length && `Coupon sales on this phone are not sent yet. ${others.join(' and ')} must sign in here to send them.`].filter(Boolean).join(' ');
+  const others = [...new Set(keep.keys('sales:').flatMap((k) => Object.values(keep.get(k, {}))).filter((s) => s.user !== me?.user_id || (ev && !canSell())).map((s) => s.who))];
+  const text = [n && `Entry scans on this phone not sent yet: ${n}. A Registration Desk person must sign in here to send them.`, others.length && `Coupon sales on this phone are not sent yet. ${others.join(' and ')} must sign in here with the Coupon Counter job to send them.`].filter(Boolean).join(' ');
   $('strand').hidden = !text; $('strand').textContent = text;
 }
 const unsent = () => (ev ? Object.keys(scans.waiting()).length + packSales.mine().length : 0);
@@ -10791,7 +10800,7 @@ const endSession = (token) => { call('/auth/v1/logout?scope=local', {}, token).c
 function signOut(message = '') {
   // Tell the server too, so this sign-in cannot be used again.
   if (session && !message) endSession(session.access);
-  session = me = ev = renewing = null; busy = false; sessionStorage.clear(); login(message);
+  session = me = ev = renewing = null; busy = false; Object.keys(sessionStorage).filter((k) => k.startsWith(SPACE)).forEach((k) => sessionStorage.removeItem(k)); login(message);
 }
 function login(message = '', create = false) {
   clear(); nav.hidden = true;

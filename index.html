@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- KEC Makerspace Events, the web version for iPhone, iPad and computers. Same database functions and permission checks as the Android app.
+<!-- KEC Makerspace Events, the web version for iPhone, iPad, computers and Android phones without the app. Same database functions and permission checks as the Android app.
      Made into web/index.html by build.mjs. Text is always put in with textContent, never as HTML. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-4EOlbZVKl7qP36sTBwsZKtDU3AB4MyvfsJ/Ss8VgE6s='; style-src 'sha256-Qw3FRzKw6OqW45J1le5r9n0xdnIWm2pYi2owVT7riyw='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-cqI8mI+K6TSQGK4u5zXvXBhMA6t3+SDQIYc9VC0jmnM='; style-src 'sha256-E1zKjQRhTBuD1Pewu5+a2ops6MLwzDa+AdTto+vJcQY='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -46,10 +46,14 @@ nav button { flex: 1; border: 0; border-radius: 0; padding: 6px 2px; min-height:
 dialog { border: 0; border-radius: 20px; padding: 0; width: min(94vw, 520px); max-height: 88dvh; color: inherit; } dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: #0009; }
 dialog > div { padding: 18px 20px; } dialog .body { overflow-y: auto; padding-top: 0; padding-bottom: 4px; } dialog h2 { margin: 0; } dialog .foot button.main { width: auto; } dialog .foot { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 progress { width: 100%; height: 10px; accent-color: var(--teal); } a.call { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border-radius: 12px; background: var(--teal); color: #fff; font-weight: 700; text-decoration: none; margin-top: 6px; }
+.col { display: flex; flex-direction: column; } .sum { padding: 6px 2px; border-bottom: 1px solid var(--line); } .when { font-size: 20px; } .card.next { box-shadow: inset 6px 0 var(--teal); } .card.wrap { flex-wrap: wrap; } .card.wrap .grow { min-width: 130px; }
+nav { overflow-x: auto; } nav button { flex: 1 0 auto; padding: 6px 7px; } @media (max-width: 380px) { nav button { padding: 6px 4px; font-size: 13px; } }
+#paper { display: none; }
+@media print { #app, dialog, #result { display: none !important; } html, body { height: auto; background: #fff; } #paper { display: block; } #paper section { break-inside: avoid; padding: 6mm 10mm; } #paper h1 { color: #000; } #paper table { width: 100%; border-collapse: collapse; } #paper th, #paper td { border: 1px solid #000; padding: 1.6mm 3mm; text-align: left; height: 8.6mm; } #paper td:first-child { width: 10mm; } #paper td:nth-child(3) { width: 40mm; } #paper td:last-child { width: 20mm; } }
 </style>
 </head>
 <body>
-<div id="app"><p id="strand" class="bad" role="status" hidden></p><main id="view"></main><nav id="nav" hidden></nav></div>
+<div id="app"><p id="strand" class="bad" role="status" hidden></p><main id="view"></main><nav id="nav" hidden></nav></div><div id="paper"></div>
 <script>(function webpackUniversalModuleDefinition(root, factory) {
 	if(typeof exports === 'object' && typeof module === 'object')
 		module.exports = factory();
@@ -10154,7 +10158,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 });</script>
 <script>
 'use strict';
-const URL_ = 'https://btyebjgsythiioatplts.supabase.co', KEY = 'sb_publishable_DlD5SvNicDXFAfzNMeVEUg_pUNfTBiA';
+const URL_ = 'https://btyebjgsythiioatplts.supabase.co', KEY = 'sb_publishable_DlD5SvNicDXFAfzNMeVEUg_pUNfTBiA', SPACE = ''; // SPACE keeps the preview's data apart from the real page
 if (window.top !== window.self) { document.body.textContent = ''; throw new Error('not in a frame'); }
 
 // ---------- Small helpers ----------
@@ -10170,9 +10174,9 @@ const time = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-US', { hour: '
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
 // The sign-in and a half-done sale last until this tab closes. Entry scans made without internet stay until they are sent.
-const tabStore = { get: (k, d) => JSON.parse(sessionStorage.getItem(k) ?? 'null') ?? d, set: (k, v) => sessionStorage.setItem(k, JSON.stringify(v)) };
-const keep = { get: (k, d) => JSON.parse(localStorage.getItem(k) ?? 'null') ?? d, set: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
-const kind = /iPad|Macintosh.*Mobile/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'Web';
+const tabStore = { get: (k, d) => JSON.parse(sessionStorage.getItem(SPACE + k) ?? 'null') ?? d, set: (k, v) => sessionStorage.setItem(SPACE + k, JSON.stringify(v)) };
+const keep = { get: (k, d) => JSON.parse(localStorage.getItem(SPACE + k) ?? 'null') ?? d, set: (k, v) => localStorage.setItem(SPACE + k, JSON.stringify(v)), keys: (p) => Object.keys(localStorage).filter((k) => k.startsWith(SPACE + p)).map((k) => k.slice(SPACE.length)) };
+const kind = /iPad|Macintosh.*Mobile/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Web';
 if (!keep.get('device')) keep.set('device', kind + ' ' + uuid().slice(0, 4));
 
 // ---------- Server ----------
@@ -10312,15 +10316,15 @@ const arrivedPill = (p) => (p.status === 'void' ? h('span', { className: 'pill n
 // ---------- Screens ----------
 let me = null, ev = null, tab = '', busy = false, leave = [];
 const view = $('view'), nav = $('nav');
-const ROLES = { manager: 'Event Manager', desk: 'Registration Desk', counter: 'Coupon Counter', vendor: 'Vendor', lead: 'Event Lead', viewer: 'Viewer' };
+const ROLES = { manager: 'Event Manager', desk: 'Registration Desk', counter: 'Coupon Counter', vendor: 'Vendor', lead: 'Event Lead', guide: 'Tour Guide', tour_lead: 'Tour Lead', viewer: 'Viewer' };
 const roleName = (r) => (r === 'admin' ? 'Admin' : ROLES[r] || r);
 const isManager = () => ev.role === 'admin' || ev.role === 'manager';
 const leads = () => (ev.competitions || []).length > 0;
-const NAMES = { scan: 'Entry', people: 'People', dash: 'Live', sell: 'Sell', accept: 'Accept', coupons: 'Coupons', team: 'Team', comp: 'Competition', more: 'More' };
+const NAMES = { scan: 'Entry', people: 'People', dash: 'Live', sell: 'Sell', swap: 'Exchange', count: 'Count', tours: 'Tours', accept: 'Accept', coupons: 'Coupons', team: 'Team', comp: 'Competition', more: 'More' };
 function tabs() {
   const c = leads() ? ['comp'] : [];
-  return { admin: ['scan', 'people', 'dash', 'coupons', 'team', 'more'], manager: ['scan', 'people', 'dash', 'coupons', 'more'], desk: ['scan', 'people', 'dash', 'more'],
-    counter: ['sell', ...c, 'more'], vendor: ['accept', ...c, 'more'], lead: ['comp', 'more'] }[ev.role] || ['dash', ...c, 'more'];
+  return { admin: ['scan', 'people', 'tours', 'coupons', 'dash', 'team', 'more'], manager: ['scan', 'people', 'tours', 'coupons', 'dash', 'more'], desk: ['scan', 'people', 'tours', 'dash', 'more'],
+    counter: ['sell', 'swap', 'count', ...c, 'more'], guide: ['tours', ...c, 'more'], tour_lead: ['tours', ...c, 'more'], vendor: ['accept', ...c, 'more'], lead: ['comp', 'more'] }[ev.role] || ['dash', ...c, 'more'];
 }
 const head = (title, sub) => h('header', {}, h('h1', {}, title), h('div', { className: 'soft' }, sub || ''));
 let screen_ = 0; // changes with every screen, so a late answer does not open a window on another one
@@ -10382,74 +10386,39 @@ const SCREENS = {
       } catch (e) { if (on()) { box.querySelector('.old')?.remove(); box.prepend(h('p', { className: 'bad old' }, e.message)); } }
     });
   },
-  sell() {
-    const cart = tabStore.get('cart:' + ev.id, []), msg = h('p', { className: 'bad', role: 'alert' }), list = h('div', { className: 'grow' }), foot = h('div'), mine = h('p', { className: 'soft' });
-    let method = 'cash'; const checking = new Set();
-    const totals = async () => { try { const c = (await inEvent('coupon_report')).counters[0]; if (c) mine.textContent = `My totals: cash Rs ${c.cash}, eSewa Rs ${c.esewa}, ${c.sales} sales`; } catch {} };
-    const draw = () => {
-      tabStore.set('cart:' + ev.id, cart);
-      show(list, cart.map((c) => h('div', { className: 'card' }, h('b', {}, c.label), h('span', { className: 'grow' }, c.name), h('b', {}, 'Rs ' + c.price), h('button', { disabled: busy, 'aria-label': 'Remove ' + c.label, onclick: () => { cart.splice(cart.indexOf(c), 1); draw(); } }, '✕'))));
-      show(foot, h('div', { className: 'row' }, h('span', { className: 'grow' }, cart.length + ' coupons'), h('span', { className: 'big' }, 'Rs ' + cart.reduce((n, c) => n + c.price, 0))),
-        h('div', { className: 'chips' }, [['cash', 'Cash'], ['esewa', 'eSewa']].map(([k, l]) => h('button', { disabled: busy, 'aria-pressed': String(method === k), onclick: () => { method = k; draw(); } }, l))),
-        h('button', { className: 'main', disabled: busy || !cart.length, onclick: sell }, 'Payment received: mark as sold'), mine);
-    };
-    async function sell() {
-      if (busy || !cart.length) return;
-      busy = true; draw();
-      const codes = cart.map((c) => c.code).sort(), key = codes.join();
-      let sale = tabStore.get('sale:' + ev.id, {}); if (sale.key !== key) sale = { key, id: uuid() }; // the same id again is never charged twice
-      tabStore.set('sale:' + ev.id, sale);
-      try {
-        const o = await inEvent('coupon_sell', { p_payloads: codes, p_method: method, p_sale: sale.id });
-        if (o.result === 'ok') { cart.length = 0; tabStore.set('sale:' + ev.id, {}); msg.textContent = ''; result('ok', 'Sold', `${o.count} coupons · Rs ${o.total}`, method === 'cash' ? 'Cash' : 'eSewa'); totals(); }
-        else result('bad', 'Not sold', o.message);
-      } catch (e) { if (e instanceof Offline) result('warn', 'Not confirmed', 'No connection.', "Keep the same coupons in the list and tap Payment received again. They won't be charged twice."); else result('bad', 'Not sold', e.message); }
-      busy = false; draw();
-    }
-    view.append(head('Coupon Counter', ev.label || 'Scan each coupon you hand over'), camera(async (code) => {
-      if (busy || checking.has(code) || cart.some((c) => c.code === code)) return;
-      checking.add(code);
-      try {
-        const o = await inEvent('coupon_check', { p_payload: code });
-        if (o.result !== 'ok') { beep(false); msg.textContent = o.message; } else if (o.status !== 'printed') { beep(false); msg.textContent = `${o.label} is already ${o.status}. Don't sell it again.`; }
-        else if (busy) { beep(false); msg.textContent = o.label + ' was not added. Scan it again.'; } else { beep(true); cart.push({ code, label: o.label, name: o.name, price: o.price }); msg.textContent = ''; draw(); }
-      } catch (e) { beep(false); msg.textContent = e.message; }
-      checking.delete(code);
-    }, { short: true }), msg, list, foot);
-    draw(); totals();
-  },
+  sell() { sellPacks(view); }, swap() { takeBack(view); }, count() { countStalls(view); }, tours: () => toursScreen(),
   accept() {
-    const gate = new Gate(), mine = h('div', { className: 'stats' }), sub = h('p', { className: 'soft', role: 'status' }, ev.vendor_name || "Scan the customer's coupon");
-    const totals = async () => { try { const v = (await inEvent('coupon_report')).vendors[0]; if (v) show(mine, h('div', {}, h('b', {}, String(v.coupons)), 'Coupons taken'), h('div', {}, h('b', {}, 'Rs ' + v.gross), 'Sales')); } catch {} };
-    const unsure = tabStore.get('unsure:' + ev.id, []); // coupons whose answer never arrived
-    view.append(head('Accept Coupon'), sub, camera(async (code) => {
+    const gate = new Gate(), mine = h('div', { className: 'stats' }), sub = h('p', { className: 'soft', role: 'status' }), ids = tabStore.get('unsure:' + ev.id, {}); // scans whose answer never arrived, with their id
+    const calm = () => { sub.textContent = 'Scan Rs 50 and Rs 100, wait for green, then put them in the sealed box. Rs 10 and Rs 20 stay in your tray as change.'; }; calm();
+    const totals = async () => { try { const v = (await inEvent('coupon_report')).vendors[0]; if (v) show(mine, h('div', {}, h('b', {}, String(v.coupons)), 'Coupons scanned'), h('div', {}, h('b', {}, rs(v.scanned)), 'Scanned sales')); } catch {} };
+    const take = async (code) => {
       if (busy) return;
-      busy = true; sub.textContent = 'Checking...';
+      busy = true; sub.textContent = 'Checking...'; const old = code.startsWith('MSE1:C:'), again = !!ids[code], id = ids[code] ??= uuid(); tabStore.set('unsure:' + ev.id, ids);
       try {
-        const o = await inEvent('coupon_redeem', { p_payload: code }), what = [o.label, o.name, o.price > 0 && 'Rs ' + o.price].filter(Boolean).join(' · ');
-        if (o.result === 'ok' || (o.result === 'already' && o.by_me && unsure.includes(code))) { tabStore.set('unsure:' + ev.id, unsure.filter((c) => c !== code)); while (unsure.includes(code)) unsure.splice(unsure.indexOf(code), 1); result('ok', 'Accepted', what, 'Serve the customer.'); totals(); }
+        const o = old ? await inEvent('coupon_redeem', { p_payload: code }) : await inEvent('stall_accept', { p_code: code, p_scan: id }, 7000), what = [o.label, o.name, o.price > 0 && rs(o.price)].filter(Boolean).join(' · ');
+        delete ids[code]; tabStore.set('unsure:' + ev.id, ids);
+        if (!old && again && o.result === 'ok') { result('warn', 'Scanned here before', what, 'If this number is already in your "not scanned" envelope, this one is a copy. Do not accept it.', 'If not, put it in the sealed box.'); totals(); }
+        else if (o.result === 'ok' || (old && again && o.result === 'already' && o.by_me)) { result('ok', 'Accepted', what, old ? 'Serve the customer.' : 'Put it in the sealed box.'); totals(); }
+        else if (o.result === 'tray') result('ok', 'Real', what, 'Keep it in the tray and use it as change.');
         else if (o.result === 'already') result('warn', 'Already used', what, `Used at ${time(o.used_at)}${o.used_vendor ? ' at ' + o.used_vendor : ''}`, 'Do not accept.');
+        else if (o.result === 'unsold') result('warn', 'Not sold yet', what, 'Ask the visitor to go to the coupon counter. Do not accept it yet.');
+        else if (o.result === 'returned') result('bad', 'Do not accept', what, 'It was already returned at the counter.');
         else if (o.result === 'wrong_vendor') result('warn', 'Wrong stall', what, `This is served at ${o.vendor}.`);
         else result('bad', 'Do not accept', o.message, what);
       } catch (e) {
-        gate.forget(code);
-        if (e instanceof Offline) { unsure.push(code); tabStore.set('unsure:' + ev.id, unsure); result('warn', "Couldn't check", 'No connection.', "Don't serve yet. Scan the same coupon again."); } else result('bad', "Couldn't check", e.message, 'Keep the coupon and try again.');
+        gate.forget(code); if (!old && !(e instanceof Offline)) { delete ids[code]; tabStore.set('unsure:' + ev?.id, ids); }
+        if (!(e instanceof Offline)) result('bad', "Couldn't check", e.message, 'Keep the coupon and try again.');
+        else if (old) result('warn', "Couldn't check", 'No connection.', "Don't serve yet. Scan the same coupon again.");
+        else result('warn', 'No connection', 'Check the paper and the stamp.', 'If they look real, serve, and put this coupon in the "not scanned" envelope.');
       }
-      busy = false; sub.textContent = ev.vendor_name || "Scan the customer's coupon";
-    }, { gate }), mine);
+      busy = false; calm();
+    };
+    view.append(head(ev.vendor_name || 'Accept Coupon'), sub, camera(take, { gate }), h('div', { className: 'row' }, typeInstead('Number on the coupon', take)), mine);
     totals();
   },
   coupons() {
-    const box = h('div'); view.append(head('Coupons', 'Printed, sold and used'), box);
-    const line = (a, b) => h('div', { className: 'card' }, h('div', { className: 'grow' }, h('b', {}, a), h('span', { className: 'soft' }, b)));
-    every(15000, async (on) => {
-      try {
-        const r = await inEvent('coupon_report'); if (!on()) return;
-        show(box, h('h2', {}, 'Coupons'), (r.types || []).map((x) => line(`${x.code} ${x.name} (Rs ${x.price})`, `printed ${x.printed} · sold ${x.sold} · used ${x.used}`)),
-          h('h2', {}, 'Stalls'), (r.vendors || []).map((x) => line(x.vendor, `Rs ${x.gross} gross · share Rs ${x.makerspace_share} · pay Rs ${x.payout}`)),
-          h('h2', {}, 'Counters'), (r.counters || []).map((x) => line(x.counter, `cash Rs ${x.cash} · eSewa Rs ${x.esewa} · total Rs ${x.total}`)));
-      } catch (e) { if (on()) show(box, h('p', { className: 'bad' }, e.message)); }
-    });
+    const parts = { Overview: couponOverview, Sell: sellPacks, 'Exchange or refund': takeBack, 'Count and pay': countStalls }, bar = h('div', { className: 'chips' }), body = h('div', { className: 'grow col' }); view.append(bar, body);
+    const pick = (k) => { if (busy) return; show(bar, Object.keys(parts).map((x) => h('button', { 'aria-pressed': String(x === k), onclick: () => pick(x) }, x))); leave.forEach((f) => f()); leave = []; body.replaceChildren(); parts[k](body); }; pick('Overview');
   },
   team() {
     const box = h('div'); view.append(head('Team', 'People sign up here or in the app, then you give them a job'), box);
@@ -10460,12 +10429,262 @@ const SCREENS = {
   more() {
     const box = h('div'), [dl] = input("This phone's name (shown on scans)", keep.get('device'), { oninput: (e) => keep.set('device', e.target.value.slice(0, 40)) });
     view.append(head(ev.name, [me.email, roleName(ev.role), ev.label].filter(Boolean).join(' · ')), dl, h('div', { className: 'row' }, me.events.length > 1 && h('button', { onclick: pickEvent }, 'Switch event'), h('button', { onclick: () => {
-      const n = Object.keys(scans.waiting()).length; if (!n) return signOut();
-      dialog('Entry scans are not sent yet', [h('p', {}, `Waiting to sync: ${n}. If you sign out now, they wait until a Registration Desk person signs in on this phone.`)], h('button', { className: 'danger', onclick: () => signOut() }, 'Sign out anyway'), closeButton('Stay signed in'));
+      if (!unsent()) return signOut(); const a = Object.keys(scans.waiting()).length, b = packSales.mine().length;
+      dialog('Not everything is sent yet', [a > 0 && h('p', {}, `Entry scans waiting: ${a}. If you sign out now, they wait until a Registration Desk person signs in on this phone.`), b > 0 && h('p', {}, `Coupon sales waiting: ${b}. If you sign out now, they wait until you sign in on this phone again with the Coupon Counter job.`)].filter(Boolean), h('button', { className: 'danger', onclick: () => signOut() }, 'Sign out anyway'), closeButton('Stay signed in'));
     } }, 'Sign out')), box);
     if (isManager()) inEvent('recent_activity', { p_limit: 60 }).then((l) => show(box, h('h2', {}, 'Recent activity'), l.map((x) => h('p', {}, h('b', {}, `${time(x.at)} · ${x.who}`), h('br'), `${x.action.replace(/_/g, ' ')} ${x.ref} → ${x.result}`)))).catch(() => {});
   },
 };
+
+// ---------- Coupon packs (food stalls) ----------
+/** A button for when a QR is badly printed: type the number under it instead. */
+function typeInstead(label, onCode, hint = 'For example R50-0123-K7QP') {
+  return h('button', { onclick: () => {
+    const [l, i] = input(label, '', { autocapitalize: 'characters', spellcheck: false, placeholder: hint });
+    const go = () => { const v = i.value.trim(); if (!v) return d.problem('Type the number first.'); d.close(); onCode(v); };
+    i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    const d = dialog('Type the number', [l], closeButton('Cancel'), h('button', { className: 'main', onclick: go }, 'Check'));
+  } }, 'Type the number');
+}
+/** Reads the amount and number from a pack cover without internet. The server checks them when the sale is sent. */
+function readPack(code) {
+  const q = /^MSE1:P:[\w-]+:(\d+):([PXC]\d+-\d+)$/.exec(code); if (q) return { code, label: q[2], price: Number(q[1]) };
+  const t = /^([PXC](?:1000|500|300|200|100))(\d{4,5})[A-Z0-9]{4}$/.exec(code.toUpperCase().replace(/[^A-Z0-9]/g, '')); return t && !code.startsWith('MSE1:') ? { code, label: t[1] + '-' + t[2], price: Number(t[1].slice(1)) } : null;
+}
+const rs = (n) => 'Rs ' + Number(n).toLocaleString('en-US');
+const lineCard = (a, b, ...more) => h('div', { className: 'card' }, h('div', { className: 'grow' }, h('b', {}, a), h('span', { className: 'soft' }, b)), ...more);
+const cartCard = (c, busy_, remove) => lineCard(c.label, rs(c.price), h('button', { disabled: busy_, 'aria-label': 'Remove ' + c.label, onclick: remove }, '✕'));
+
+/** Every sale is written down on this device first and removed once the server has it, so a sale is never lost and never charged twice. */
+const packSales = {
+  now: null, key: () => 'sales:' + ev.id, bad: () => 'salesbad:' + ev.id,
+  waiting() { return keep.get(this.key(), {}); }, problems() { return keep.get(this.bad(), []); },
+  mine() { return Object.entries(this.waiting()).filter(([, s]) => s.user === me?.user_id); },
+  drop(id) { const w = this.waiting(); delete w[id]; keep.set(this.key(), w); strand(); },
+  save(cart, method) { const id = uuid(), w = this.waiting(); w[id] = { user: me.user_id, who: me.full_name || me.email, codes: cart.map((c) => c.code), labels: cart.map((c) => c.label), total: cart.reduce((n, c) => n + c.price, 0), method, at: new Date().toISOString() }; keep.set(this.key(), w); return id; },
+  post: (id, s, late) => inEvent('pack_sell', { p_codes: s.codes, p_method: s.method, p_sale: id, p_at: late ? s.at : null }, 7000),
+  async send() {
+    if (!ev || !session || this.sending || !canSell()) return;
+    const event = ev.id, person = me?.user_id; this.sending = true;
+    try { for (const [id, s] of this.mine()) {
+      if (id === this.now) continue;
+      let o; try { o = await this.post(id, s, true); } catch { break; } // any failure keeps the sale for the next try
+      if (ev?.id !== event || me?.user_id !== person) break; // sent again later, which is harmless
+      const sale = `Sale at ${time(s.at)} (${s.labels.join(', ')}, ${rs(s.total)} ${s.method === 'cash' ? 'cash' : 'eSewa'})`;
+      if (o.result !== 'ok') keep.set(this.bad(), [...this.problems(), `${sale} was not accepted: ${o.message} Tell a manager.`]);
+      else if (o.total !== s.total) keep.set(this.bad(), [...this.problems(), `${sale}: only ${rs(o.total)} was recorded. ${o.warning || 'One pack had a problem.'} Tell a manager.`]);
+      this.drop(id);
+    } } finally { this.sending = false; }
+  },
+};
+const canSell = () => !!ev && ['admin', 'manager', 'counter'].includes(ev.role);
+
+function sellPacks(box) {
+  const store = 'packs:' + ev.id, cart = tabStore.get(store, []), msg = h('p', { className: 'bad', role: 'alert' }), list = h('div', { className: 'grow' }), foot = h('div'), info = h('div'), mine = h('p', { className: 'soft' });
+  let method = 'cash';
+  const totals = async () => { try { const c = (await inEvent('coupon_report')).counters.find((x) => !isManager() || x.counter === (ev.label || me.full_name || me.email)); mine.textContent = c ? `My totals: cash ${rs(c.cash)} (refunds ${rs(c.refunds)} already taken off), eSewa ${rs(c.esewa)}, ${c.packs} packs` : ''; } catch {} };
+  const drawInfo = () => { const n = packSales.mine().length, bad = packSales.problems(); show(info, n > 0 && h('p', { className: 'bad' }, `Sales saved on this phone, not sent yet: ${n}. They are sent when the internet is back.`), ...bad.map((p) => h('p', { className: 'bad' }, p)), bad.length > 0 && h('button', { onclick: () => { keep.set(packSales.bad(), []); drawInfo(); } }, 'I told a manager')); };
+  const draw = () => {
+    tabStore.set(store, cart); const total = cart.reduce((n, c) => n + c.price, 0);
+    show(list, cart.map((c) => cartCard(c, busy, () => { cart.splice(cart.indexOf(c), 1); draw(); })));
+    show(foot, h('div', { className: 'row' }, h('span', { className: 'grow' }, cart.length === 1 ? '1 pack' : cart.length + ' packs'), h('span', { className: 'big' }, rs(total))),
+      h('div', { className: 'chips' }, [['cash', 'Cash'], ['esewa', 'eSewa']].map(([k, l]) => h('button', { disabled: busy, 'aria-pressed': String(method === k), onclick: () => { method = k; draw(); } }, l))),
+      method === 'esewa' && h('p', { className: 'soft' }, 'Look for the money in our own account first. A screenshot is not enough.'),
+      h('button', { className: 'main', disabled: busy || !cart.length, onclick: sell }, `Payment received: ${rs(total)}`), mine); drawInfo();
+  };
+  const add = (code) => {
+    if (busy) return;
+    const p = readPack(code), no = (m) => { beep(false); msg.textContent = m; };
+    if (!p) return no(code.startsWith('MSE1:M:') ? 'This is one coupon. Scan the black cover of the pack.' : 'This is not a pack cover.');
+    if (p.label.startsWith('C')) return no(p.label + ' is change for a stall. It is not for sale.');
+    if (cart.some((c) => c.label === p.label)) return;
+    if (Object.values(packSales.waiting()).some((s) => s.labels.includes(p.label))) return no(p.label + ' was already sold on this phone.');
+    beep(true); msg.textContent = ''; cart.push(p); draw();
+  };
+  async function sell() {
+    if (busy || !cart.length) return;
+    const sold = [...cart], id = packSales.save(sold, method), s = packSales.waiting()[id], what = `${sold.map((c) => c.label).join(', ')} · ${rs(s.total)}`;
+    busy = true; packSales.now = id; cart.length = 0; draw();
+    try {
+      const o = await packSales.post(id, s, false); packSales.drop(id);
+      if (o.result === 'ok') { msg.textContent = ''; result('ok', 'Sold', what, method === 'cash' ? 'Cash' : 'eSewa', 'Hand over the coupons. Keep the cover.'); totals(); }
+      else { cart.push(...sold); result('bad', 'Not sold', o.message); }
+    } catch (e) {
+      if (!ev) { packSales.now = null; return result('warn', 'Sold, saved here', what, 'Hand over the coupons.', 'Sign in again to send this sale.'); } // the sign-in ended during the sale
+      if (e instanceof Offline) result('warn', 'Sold, saved here', what, 'No connection. Hand over the coupons.', 'Write the pack numbers on the paper list too. Do not sell them again.');
+      else { packSales.drop(id); cart.push(...sold); result('bad', 'Not sold', e.message); }
+    }
+    busy = false; packSales.now = null; draw(); strand();
+  }
+  box.append(head('Sell coupons', ev.label || 'Scan the black cover of each pack'), camera(add, { short: true }), h('div', { className: 'row' }, typeInstead('Number on the cover', add, 'For example P200-0012-K7QP')), msg, info, list, foot);
+  draw(); totals(); every(5000, async () => { drawInfo(); });
+}
+
+function takeBack(box) {
+  const inn = [], out = [], msg = h('p', { className: 'bad', role: 'alert' }), body = h('div', { className: 'grow' }), checking = new Set(), sum = (l) => l.reduce((n, c) => n + c.price, 0);
+  const draw = () => {
+    const a = sum(inn), b = sum(out), part = (title, l, hint) => [h('h2', {}, `${title}: ${rs(sum(l))}`), ...(l.length ? l.map((c) => cartCard(c, busy, () => { l.splice(l.indexOf(c), 1); draw(); })) : [h('p', { className: 'soft' }, hint)])];
+    show(body, ...part('Coming back', inn, 'Scan each coupon the visitor returns.'), ...part('Packs going out', out, 'Only for an exchange: scan the cover of the new pack.'),
+      out.length > 0 && a !== b && h('p', { className: 'bad' }, 'Both sides must be the same amount.'), !out.length && a > 500 && h('p', { className: 'bad' }, 'A refund can be at most Rs 500 for each person.'),
+      out.length ? h('button', { className: 'main', disabled: !inn.length || a !== b, onclick: finish }, `Exchange ${rs(a)}`) : h('button', { className: 'main', disabled: !inn.length || a > 500, onclick: finish }, `Give back ${rs(a)} in cash`));
+  };
+  const add = async (code) => {
+    if (checking.has(code)) return; checking.add(code); const no = (m) => { beep(false); msg.textContent = m; };
+    try {
+      const o = await inEvent('pack_look', { p_code: code }), l = o.type === 'pack' ? out : inn;
+      if (o.result !== 'ok') no(o.message);
+      else if (o.type === 'pack' && o.status !== 'printed') no(o.label + ' was already given out.');
+      else if (o.type === 'pack' && o.label.startsWith('C')) no(o.label + ' is change for a stall.');
+      else if (o.type === 'coupon' && o.status !== 'sold') no(o.label + ({ printed: ' is not sold yet. Check for sales that are not sent, then ask a manager.', used: ` was already used${o.used_vendor ? ' at ' + o.used_vendor : ''} at ${time(o.used_at)}. Do not pay for it.`, returned: ` was already returned at ${time(o.returned_at)}. Do not pay for it.` }[o.status] || ' was cancelled.'));
+      else if (!l.some((c) => c.label === o.label)) { beep(true); msg.textContent = ''; l.push({ code, label: o.label, price: o.price }); draw(); }
+    } catch (e) { no(e.message); }
+    checking.delete(code);
+  };
+  function finish() {
+    if (checking.size) { msg.textContent = 'Wait, still checking a coupon.'; return; }
+    const swap = out.length > 0, a = sum(inn), key = [...inn, ...out].map((c) => c.label).sort().join();
+    let job = tabStore.get('return:' + ev.id, {}); if (job.key !== key) job = { key, id: uuid() }; Object.assign(job, { inn: [...inn], out: [...out] }); // the same id again is never paid twice
+    const d = dialog(swap ? `Exchange ${rs(a)}?` : `Give back ${rs(a)} in cash?`, [h('p', {}, `Coupons coming back: ${inn.length}. Punch a hole in each one, in front of the visitor.`), h('p', {}, swap ? 'Then give: ' + out.map((c) => c.label).join(', ') : 'No refunds for stall staff.')], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
+      const store = 'return:' + ev.id; tabStore.set(store, job); // kept until there is an answer, so a reload or another tab cannot lose it
+      try { const o = await inEvent('coupon_return', { p_coupons: inn.map((c) => c.code), p_packs: out.map((c) => c.code), p_id: job.id }); if (o.result !== 'ok') throw new Error(o.message); }
+      catch (e) { if (!(e instanceof Offline)) tabStore.set(store, {}); throw e; }
+    }, () => { inn.length = out.length = 0; tabStore.set('return:' + ev.id, {}); draw(); result('ok', swap ? 'Exchanged' : `Give ${rs(a)}`, swap ? 'Hand over the new coupons.' : 'In cash'); }) }, 'Done, all punched'));
+  }
+  box.append(head('Exchange or refund', 'Needs internet'), camera(add, { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon or cover', add)), msg, body);
+  const open = tabStore.get('return:' + ev.id, {}); if (open.inn) { inn.push(...open.inn); out.push(...open.out); msg.textContent = 'This was not finished: no answer came. Tap the button below again. It is never paid twice.'; }
+  draw();
+}
+
+function countStalls(box) {
+  let all = [], picked = null, timer; const err = h('p', { className: 'bad', role: 'alert' }), body = h('div'), money = h('div'), trays = h('div'); box.append(head('Count a stall', 'After the stall hands in its box'), err, body);
+  const load = async () => { try { all = await inEvent('stall_list'); err.textContent = ''; return true; } catch (e) { err.textContent = e.message; return false; } }, now = () => all.find((v) => v.id === picked);
+  const soon = () => { clearTimeout(timer); timer = setTimeout(async () => { if (picked && await load()) drawMoney(); }, 700); }; leave.push(() => { clearTimeout(timer); picked = null; });
+  const choose = () => { picked = null; show(body, all.length ? all.map((v) => h('button', { className: 'card', onclick: () => openStall(v.id) }, h('div', { className: 'grow' }, h('b', {}, v.name), h('span', { className: 'soft' }, `${v.coupons} coupons scanned or counted · trays ${v.trays.length}`)), h('span', { className: 'pill' + (v.paid ? ' in' : '') }, v.paid ? 'Paid' : 'Open'))) : h('p', {}, 'No stalls yet. Add them when you give a Vendor their job in Team, or in Supabase under vendors.')); };
+  function drawMoney() {
+    const v = now(); if (!v) return choose();
+    show(trays, v.trays.map((t) => lineCard('Tray ' + t.box, `Rs 10 × ${t.n10}, Rs 20 × ${t.n20} = ${rs(t.n10 * 10 + t.n20 * 20)}`, !v.paid && h('button', { onclick: () => tray(t) }, 'Change'))), !v.paid && h('button', { onclick: () => tray() }, v.trays.length ? '+ Another tray' : 'Enter the tray count'));
+    if (!isManager()) return;
+    const row = (a, b, strong) => h('div', { className: 'row sum' }, h('span', { className: 'grow' }, a), h(strong ? 'b' : 'span', {}, b));
+    show(money, h('h2', {}, 'Payment'), row('Rs 50 and Rs 100 scanned', rs(v.scanned)), row('In the trays', rs(v.tray)), v.copies > 0 && row('Copies approved', rs(v.copies)), v.change > 0 && row('Change we gave them', '− ' + rs(v.change)), row('Sales', rs(v.gross), true), row(`Makerspace share ${Number(v.share_percent)}%`, '− ' + rs(v.makerspace_share)), row('Pay the stall', rs(v.payout), true), !v.paid && v.paid_amount != null && row('Already paid before', '− ' + rs(v.paid_amount)), !v.paid && v.paid_amount != null && row(v.payout < v.paid_amount ? 'Collect from the stall now' : 'Pay now', rs(Math.abs(v.payout - v.paid_amount)), true),
+      ...v.copy_list.map((c) => lineCard('Copy approved: ' + rs(c.amount), c.note, !v.paid && h('button', { 'aria-label': 'Take back: ' + c.note, onclick: async (e) => { e.target.disabled = true; try { await inEvent('stall_copy', { p_vendor: v.id, p_id: c.id, p_amount: 0, p_note: c.note }); } catch (x) { err.textContent = x.message; } soon(); } }, '✕'))),
+      v.tray_missing && h('p', { className: 'bad' }, 'Enter the tray count before paying. This stall was given change.'),
+      v.paid ? [h('p', { className: 'big' }, `Paid ${rs(v.paid_amount)}`), h('button', { className: 'danger', onclick: () => pay(v, true) }, 'Open again to correct')] : [h('div', { className: 'chips' }, h('button', { onclick: () => copy(v) }, 'Approve a copy')), h('button', { className: 'main', disabled: v.tray_missing || v.payout < 0, onclick: () => pay(v, false) }, v.paid_amount != null ? 'Mark as settled' : `Mark as paid: ${rs(v.payout)}`)]);
+  }
+  const done = async () => { if (await load()) openStall(picked); };
+  function pay(v, undo) { const d = dialog(undo ? 'Open this stall again?' : v.paid_amount == null ? `Paid ${rs(v.payout)} to ${v.name}?` : `${v.payout < v.paid_amount ? 'Collected' : 'Paid'} ${rs(Math.abs(v.payout - v.paid_amount))} ${v.payout < v.paid_amount ? 'from' : 'more to'} ${v.name}?`, [h('p', {}, undo ? `It was paid ${rs(v.paid_amount)}. After correcting, pay or collect only the difference.` : 'Finish this only when every envelope and tray is counted. Both of you sign the counting sheet.')], closeButton('Cancel'), h('button', { className: undo ? 'danger' : 'main', onclick: () => d.run(() => inEvent('stall_pay', { p_vendor: v.id, p_expected: v.payout, p_undo: undo }), done) }, undo ? 'Open again' : 'Yes, paid')); }
+  function copy(v) { const id = uuid(), [al, amount] = input('Amount in Rs', '', { inputMode: 'numeric' }), [nl, note] = input('Coupon number and why', '', { maxLength: 100 }), d = dialog('Approve a copy', [h('p', {}, 'Do this only when the paper and the stamp look real.'), al, nl], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(() => inEvent('stall_copy', { p_vendor: v.id, p_id: id, p_amount: whole(amount), p_note: note.value }), soon) }, 'Approve')); }
+  const whole = (i) => { if (!/^\d{1,5}$/.test(i.value.trim())) throw new Error('Enter whole numbers only. Use 0 for none.'); return Number(i.value); };
+  function tray(t) {
+    const v = now(), used = v.trays.map((x) => Number(x.box)).filter(Boolean), [bl, no] = input('Tray number', t?.box || String(Math.max(0, ...used) + 1), { disabled: !!t }), [al, a] = input('How many Rs 10 coupons', t ? String(t.n10) : '', { inputMode: 'numeric' }), [cl, c] = input('How many Rs 20 coupons', t ? String(t.n20) : '', { inputMode: 'numeric' });
+    const d = dialog(t ? 'Count tray ' + t.box + ' again' : 'Tray count', [h('p', {}, 'Count everything in the tray, also the change that is left.'), bl, al, cl], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
+      if (!t && v.trays.some((x) => same(x.box, no.value.trim()))) throw new Error('This tray is already counted. Use Change next to it.');
+      await inEvent('stall_tray', { p_vendor: v.id, p_box: no.value, p_n10: whole(a), p_n20: whole(c), p_replace: !!t }).catch((e) => { soon(); throw e; });
+    }, soon) }, 'Save'));
+  }
+  function change(v, code, label) { const d = dialog('Give change to ' + v.name + '?', [h('p', {}, `${label}, Rs 300 in small coupons. It is taken off when the stall is paid.`)], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => { const o = await inEvent('stall_change', { p_vendor: v.id, p_code: code }); if (o.result !== 'ok') throw new Error(o.message); }, () => { result('ok', 'Change given', label, v.name); soon(); }) }, 'Give it')); }
+  function openStall(id) {
+    leave.forEach((f) => f()); leave = []; leave.push(() => { clearTimeout(timer); picked = null; }); picked = id; const v = now(); if (!v) return choose();
+    const msg = h('p', { className: 'big', role: 'status' }), n = h('p', { className: 'soft' }), ids = new Map(); let count = 0, total = 0; money.replaceChildren();
+    const scan = async (code) => {
+      if (busy) return; const p = readPack(code);
+      if (p && isManager() && p.label.startsWith('C')) return change(v, code, p.label);
+      busy = true; msg.textContent = 'Checking...'; if (!ids.has(code)) ids.set(code, uuid()); let said = '';
+      try {
+        const o = await inEvent('stall_count', { p_vendor: id, p_code: code, p_scan: ids.get(code) }), what = `${o.label} · ${rs(o.price)}`; ids.delete(code);
+        if (o.result === 'ok') { beep(true); count++; total += o.price; said = `✓ ${what}`; n.textContent = `Counted now: ${count}, ${rs(total)}`; soon(); }
+        else if (o.result === 'tray') { beep(true); said = `${o.label} is real. Put it in the tray count.`; }
+        else if (o.result === 'already') result('warn', 'Already counted', what, `${o.used_vendor || ''} at ${time(o.used_at)}`, 'If you hold two papers with this number, one is a copy. Keep it aside.');
+        else if (o.result === 'unsold') result('warn', 'Not sold yet', what, 'First check that no counter phone has sales waiting, and look at the paper list. Then keep it aside.');
+        else if (o.result === 'returned') result('warn', 'Returned earlier', what, 'Look in the returned box before blaming the stall. Keep it aside.');
+        else result('bad', 'Not counted', o.message, 'Keep it aside.');
+      } catch (e) { result(e instanceof Offline ? 'warn' : 'bad', 'Not counted', e.message, 'Scan it again.'); }
+      msg.textContent = said; busy = false;
+    };
+    show(body, h('div', { className: 'row' }, h('button', { onclick: async () => { leave.forEach((f) => f()); leave = []; picked = null; await load(); choose(); } }, '‹ All stalls'), h('h2', { className: 'grow' }, v.name)),
+      ...(v.paid ? [] : [h('p', { className: 'soft' }, 'Scan every Rs 50 and Rs 100 the stall did not scan.' + (isManager() ? ' To give change, scan the cover of a change pack.' : '')), camera(scan, { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', scan)), msg, n]), h('h2', {}, 'Trays with Rs 10 and Rs 20'), trays, money); drawMoney();
+  }
+  load().then((ok) => ok && body.isConnected && choose());
+}
+
+function couponOverview(box) {
+  box.append(head('Coupons', 'Food stalls')); const list = h('div'); box.append(list);
+  every(15000, async (on) => {
+    try {
+      const [r, packs] = await Promise.all([inEvent('coupon_report'), inEvent('packs_list')]); if (!on()) return;
+      const names = { P1000: 'Rs 1,000 packs', P500: 'Rs 500 packs', P200: 'Rs 200 packs', X100: 'Exchange packs, Rs 100', C300: 'Stall change, Rs 300' };
+      show(list, h('h2', {}, 'Packs'), ...(packs.length ? packs.map((p) => lineCard(names[p.kind], `${p.left} left of ${p.printed}`, p.left < 10 && h('span', { className: 'pill no' }, 'Running low'))) : [h('p', { className: 'soft' }, 'None printed yet. Use the coupon print page.')]),
+        h('h2', {}, 'Counters'), ...(r.counters.length ? r.counters.map((x) => lineCard(x.counter, `cash ${rs(x.cash)} (refunds ${rs(x.refunds)} taken off) · eSewa ${rs(x.esewa)} · ${x.packs} packs · ${x.returned} coupons returned`)) : [h('p', { className: 'soft' }, 'No sales yet.')]),
+        h('h2', {}, 'Stalls'), ...(r.vendors.length ? r.vendors.map((x) => lineCard(x.vendor, `sales ${rs(x.gross)} · our share ${rs(x.makerspace_share)} · pay ${rs(x.payout)}${x.tray_missing ? ' · tray not counted yet' : ''}`, h('span', { className: 'pill' + (x.paid ? ' in' : '') }, x.paid ? 'Paid' : 'Open'))) : [h('p', { className: 'soft' }, 'No stalls yet.')]),
+        h('h2', {}, 'Coupons'), ...(r.types || []).map((x) => lineCard(`${x.code} ${x.name}`, `printed ${x.printed} · sold ${x.sold} · used ${x.used} · returned ${x.returned}`)));
+    } catch (e) { if (on()) show(list, h('p', { className: 'bad' }, e.message)); }
+  });
+}
+
+// ---------- Makerspace tours ----------
+function toursScreen() {
+  const crew = ['admin', 'manager', 'guide', 'tour_lead'].includes(ev.role), boss = isManager() || ev.role === 'tour_lead', desk = isManager() || ev.role === 'desk', cancels = desk || boss;
+  let data = null, picked = null, old = false, draw = () => {}; const err = h('p', { className: 'bad', role: 'alert' }), body = h('div'); view.append(head('Makerspace tours', desk ? 'Tap a time to book' : 'Tap a tour to see who is coming'), err, body);
+  const load = async () => { try { data = await inEvent('tour_list'); err.textContent = ''; draw(); } catch (e) { err.textContent = e instanceof Offline ? 'No connection. This list may be old. Use the printed sheets.' : e.message; } };
+  const over = (t) => new Date(t.ends_at) <= new Date(data.now), begun = (t) => new Date(t.starts_at) <= new Date(data.now), left = (t) => (crew ? t.capacity - t.taken : t.desk_left);
+  const cleanup = () => { leave.forEach((f) => f()); leave = []; };
+  function list() {
+    cleanup(); picked = null; const box = h('div'); show(body, box);
+    draw = () => {
+      const l = data.tours.filter((t) => old || !over(t)), next = data.tours.find((t) => t.mine && !over(t));
+      show(box, boss && h('div', { className: 'chips' }, isManager() && h('button', { onclick: timetable }, data.tours.length ? 'Change the timetable' : 'Make the timetable'), data.tours.length > 0 && h('button', { onclick: printTours }, 'Print the paper sheets')),
+        !data.tours.length && h('p', {}, 'No tours yet. A manager makes the timetable.'),
+        ...l.map((t) => h('button', { className: 'card' + (t === next ? ' next' : ''), onclick: () => openTour(t.id) }, h('div', { className: 'grow' }, h('b', { className: 'when' }, t.time), h('span', { className: 'soft' }, [t === next ? 'Your next tour' : t.guide || 'No guide yet', `${t.taken} booked`, crew && begun(t) && `${t.people.filter((p) => p.status === 'arrived').length} came`].filter(Boolean).join(' · '))),
+          h('span', { className: 'pill' + (t.closed || left(t) < 1 ? ' no' : ' in') }, t.closed ? 'Closed' : over(t) ? 'Over' : begun(t) && !crew ? 'Started' : left(t) < 1 ? 'Full' : `${left(t)} of ${t.capacity} left`))),
+        !old && data.tours.some(over) && h('button', { onclick: () => { old = true; draw(); } }, 'Show earlier tours'));
+    };
+    every(8000, load);
+  }
+  function openTour(id) {
+    cleanup(); picked = id; const info = h('div'), people = h('div'), msg = h('p', { className: 'bad', role: 'alert' }), found = h('div'), get = () => data.tours.find((t) => t.id === id);
+    const act = async (fn, args, e) => { if (e) e.target.disabled = true; try { await inEvent(fn, args); msg.textContent = ''; } catch (x) { beep(false); msg.textContent = x.message; } load(); };
+    async function book(code, person, job = uuid(), move = false) {
+      if (busy) return; busy = true;
+      try {
+        const o = await inEvent('tour_book', { p_tour: id, p_code: code, p_attendee: person, p_id: job, p_move: move }), who = [o.name, o.ticket_no].filter(Boolean).join(' · ');
+        if (o.result === 'ok') { found.replaceChildren(); result('ok', o.time, who, o.moved ? 'Moved to this tour' : 'Booked', 'Write the time on their slip.'); }
+        else if (o.result === 'has') { const d = dialog(`${o.name} is booked at ${o.time}`, [h('p', {}, `Move them to ${get().time}? One tour for each ticket.`)], closeButton('Keep ' + o.time), h('button', { className: 'main', onclick: () => { d.close(); book(code, person, uuid(), true); } }, 'Move')); }
+        else result(o.result === 'already' ? 'warn' : 'bad', o.result === 'already' ? 'Already booked' : 'Not booked', who, o.message);
+      } catch (e) { result('warn', 'Not booked', e instanceof Offline ? 'No connection.' : e.message, e instanceof Offline ? 'Try the same ticket again. It is never booked twice.' : ''); }
+      busy = false; load();
+    }
+    const scan = (code) => { if (code.startsWith('MSE1:') && !code.startsWith('MSE1:T:')) return result('bad', 'Not a ticket', 'Scan the ticket QR.'); if (code.startsWith('MSE1:') || /^[a-z]+-\d+$/i.test(code)) book(code, null); else result('bad', 'Not a ticket', 'Use the ticket QR, or a number like KMM-0012.'); };
+    const [sl, q] = input('Or search by name', '', { type: 'search' }); let timer, turn = 0; leave.push(() => clearTimeout(timer));
+    q.oninput = () => { clearTimeout(timer); timer = setTimeout(async () => { const mine = ++turn, v = q.value.trim(); if (v.length < 2) return found.replaceChildren(); try { const l = await inEvent('search_attendees', { p_q: v, p_limit: 12 }); if (mine === turn) show(found, l.length ? l.filter((p) => p.status !== 'void').map((p) => h('button', { className: 'card', onclick: () => book(null, p.id) }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, `${p.ticket_no} · ${p.category}`)), h('span', { className: 'pill' }, 'Book'))) : h('p', {}, 'Nobody found.')); } catch (e) { msg.textContent = e.message; } }, 300); };
+    const usable = (t) => !over(t) && !t.closed && (crew || !begun(t)), t0 = get(), can = usable(t0);
+    draw = () => {
+      const t = get(); if (!t) return list(); if (usable(t) !== can) return openTour(id); const came = t.people.filter((p) => p.status === 'arrived').length;
+      show(info, h('p', { className: 'big' }, `${t.closed ? 'Closed · ' : ''}${t.taken} of ${t.capacity} booked${crew ? ` · ${came} here` : ''}`), h('p', { className: 'soft' }, `Guide: ${t.guide || 'nobody yet'}${!crew && t.walk_ups ? `. ${t.walk_ups} places are kept for people who walk up.` : ''}`),
+        boss && h('div', { className: 'chips' }, data.guides.map((g) => h('button', { 'aria-pressed': String(g.id === t.guide_id), onclick: (e) => act('tour_set', { p_tour: id, p_closed: t.closed, p_guide: g.id }, e) }, g.name)), h('button', { className: t.closed ? '' : 'danger', onclick: (e) => act('tour_set', { p_tour: id, p_closed: !t.closed, p_guide: t.guide_id }, e) }, t.closed ? 'Open this tour' : 'Close this tour')),
+        t.closed && t.taken > 0 && h('p', { className: 'bad' }, `Still booked here: ${t.taken}. Move them to another time.`));
+      show(people, h('h2', {}, 'People'), ...(t.people.length ? t.people.map((p) => h('div', { className: 'card wrap' }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, p.ticket_no)),
+        crew && h('button', { 'aria-pressed': String(p.status === 'arrived'), onclick: (e) => act('tour_mark', { p_booking: p.id, p_status: p.status === 'arrived' ? 'booked' : 'arrived' }, e) }, p.status === 'arrived' ? 'Here ✓' : 'Here'),
+        crew && p.status === 'booked' && begun(t) && h('button', { className: 'danger', onclick: (e) => act('tour_mark', { p_booking: p.id, p_status: 'released' }, e) }, 'Did not come'),
+        cancels && p.status === 'booked' && !begun(t) && h('button', { className: 'danger', 'aria-label': 'Cancel ' + p.name, onclick: () => { const d = dialog(`Cancel ${p.name}?`, [h('p', {}, `Their place at ${t.time} becomes free. To move them, open the new time and scan their ticket.`)], closeButton('Keep'), h('button', { className: 'danger', onclick: () => d.run(() => inEvent('tour_mark', { p_booking: p.id, p_status: 'cancelled' }), load) }, 'Cancel the booking')); } }, 'Cancel')))
+        : [h('p', { className: 'soft' }, 'Nobody yet.')]));
+    };
+    show(body, h('div', { className: 'row' }, h('button', { onclick: () => { list(); } }, '‹ All tours'), h('h2', { className: 'grow' }, t0.time)), info, msg, ...(can ? [camera(scan, { short: true }), h('div', { className: 'row' }, typeInstead('Ticket number', scan, 'For example KMM-0012')), ...(desk ? [sl, found] : [])] : []), people); draw(); every(8000, load); view.scrollTop = 0;
+  }
+  function timetable() {
+    const last = data.tours.at(-1), first = data.tours[0], hhmm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kathmandu', hour: '2-digit', minute: '2-digit' }), f = (l, v, p = {}) => input(l, v, p), t = { type: 'time' }, n = { inputMode: 'numeric' };
+    const gap = data.tours.map((x, k, l) => [x.ends_at, l[k + 1]?.starts_at]).find(([p, q]) => q && new Date(q) - new Date(p) > 60000);
+    const [a, first_] = f('First tour starts', first ? hhmm(first.starts_at) : '11:00', t), [b, last_] = f('Last tour starts', last ? hhmm(last.starts_at) : '', t), [c, from] = f('Break from (empty for no break)', gap ? hhmm(gap[0]) : '', t), [e, to] = f('Break until', gap ? hhmm(gap[1]) : '', t), [g, cap] = f('How many people fit safely', String(first?.capacity ?? 10), n), [i, walk] = f('Of these, kept for walk ups', String(first?.walk_ups ?? 2), n);
+    const guides = choices(data.guides.map((x) => x.name), data.guides.map((x) => x.name)), KEEP = 'Keep each tour\'s guide', turns = choices([KEEP, 'Take turns again'], [KEEP], true), d = dialog('Timetable', [h('p', { className: 'soft' }, 'One tour every 15 minutes. The guides take turns. Bookings stay, and tours that have started do not change.'), a, b, c, e, g, i, h('h2', {}, 'Guides'), data.guides.length ? guides : h('p', { className: 'bad' }, 'Nobody has the job Tour Guide yet. You can still make the timetable and add guides later.'), first && data.guides.length > 0 && turns].filter(Boolean), closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
+      if (!first_.value || !last_.value) throw new Error('Enter the first and the last tour time.'); if (![cap, walk].every((x) => /^\d{1,3}$/.test(x.value.trim()))) throw new Error('Enter whole numbers.');
+      await inEvent('tour_make', { p_first: first_.value, p_last: last_.value, p_break_from: from.value || null, p_break_to: to.value || null, p_minutes: 15, p_capacity: Number(cap.value), p_walk_ups: Number(walk.value), p_guides: data.guides.filter((x) => guides.chosen().includes(x.name)).map((x) => x.id), p_turns: !first || turns.chosen()[0] !== KEEP });
+    }, load) }, 'Save'));
+  }
+  function printTours() {
+    const cell = (x) => h('td', {}, x || '');
+    show($('paper'), data.tours.map((t) => h('section', {}, h('h1', {}, `${t.time} tour`), h('p', {}, `${ev.name} · Guide: ${t.guide || '________________'} · ${t.capacity} people at most. The last ${t.walk_ups} lines are for people who walk up.`),
+      h('table', {}, h('thead', {}, h('tr', {}, ['', 'Name', 'Ticket number', 'Came'].map((x) => h('th', {}, x)))), h('tbody', {}, Array.from({ length: t.capacity }, (_, i) => h('tr', {}, cell(String(i + 1)), cell(t.people[i]?.name), cell(t.people[i]?.ticket_no), cell('')))))))); window.print();
+  }
+  data = { tours: [], guides: [], now: new Date().toISOString() }; list();
+}
 
 function everyone(box) {
   const [label, q] = input('Search by name, ticket number' + (isManager() ? ', role, email or phone' : ' or role'), '', { type: 'search' }), list = h('div'); let turn = 0, timer;
@@ -10554,18 +10773,21 @@ const scans = {
 const canScan = () => !!ev && ['admin', 'manager', 'desk'].includes(ev.role);
 /** Scans can only be sent by someone who may scan. If this person can't, say so on every screen. */
 function strand() {
-  const n = canScan() ? 0 : Object.keys(localStorage).filter((k) => k.startsWith('wait:')).reduce((t, k) => t + Object.keys(keep.get(k, {})).length, 0);
-  $('strand').hidden = !n; $('strand').textContent = n ? `Entry scans on this phone not sent yet: ${n}. A Registration Desk person must sign in here to send them.` : '';
+  const n = canScan() ? 0 : keep.keys('wait:').reduce((t, k) => t + Object.keys(keep.get(k, {})).length, 0);
+  const others = [...new Set(keep.keys('sales:').flatMap((k) => Object.values(keep.get(k, {}))).filter((s) => s.user !== me?.user_id || (ev && !canSell())).map((s) => s.who))];
+  const text = [n && `Entry scans on this phone not sent yet: ${n}. A Registration Desk person must sign in here to send them.`, others.length && `Coupon sales on this phone are not sent yet. ${others.join(' and ')} must sign in here with the Coupon Counter job to send them.`].filter(Boolean).join(' ');
+  $('strand').hidden = !text; $('strand').textContent = text;
 }
-setInterval(() => scans.send(), 15000);
-window.addEventListener('beforeunload', (e) => { if (busy || (ev && Object.keys(scans.waiting()).length)) e.preventDefault(); });
+const unsent = () => (ev ? Object.keys(scans.waiting()).length + packSales.mine().length : 0);
+setInterval(() => { scans.send(); packSales.send(); }, 15000);
+window.addEventListener('beforeunload', (e) => { if (busy || unsent()) e.preventDefault(); });
 
 // ---------- Sign-in ----------
 const endSession = (token) => { call('/auth/v1/logout?scope=local', {}, token).catch(() => {}); };
 function signOut(message = '') {
   // Tell the server too, so this sign-in cannot be used again.
   if (session && !message) endSession(session.access);
-  session = me = ev = renewing = null; busy = false; sessionStorage.clear(); login(message);
+  session = me = ev = renewing = null; busy = false; Object.keys(sessionStorage).filter((k) => k.startsWith(SPACE)).forEach((k) => sessionStorage.removeItem(k)); login(message);
 }
 function login(message = '', create = false) {
   clear(); nav.hidden = true;
@@ -10582,13 +10804,13 @@ function login(message = '', create = false) {
     go.disabled = false;
   } }, create && nl, el, pl, err, go), h('p', {}, h('button', { onclick: () => login('', !create) }, create ? 'I already have an account' : 'New team member? Create an account')), create && h('p', { className: 'soft' }, 'After creating your account, ask an admin to give you a job.') || '');
 }
-function pickEvent() { ev = null; clear(); nav.hidden = true; view.append(head('Choose an event', me.email), ...me.events.map((e) => h('button', { className: 'card', onclick: () => { ev = e; open(''); scans.send(); } }, h('b', {}, e.name), roleName(e.role))), h('button', { onclick: () => signOut() }, 'Sign out')); }
+function pickEvent() { ev = null; clear(); nav.hidden = true; view.append(head('Choose an event', me.email), ...me.events.map((e) => h('button', { className: 'card', onclick: () => { ev = e; open(''); scans.send(); packSales.send(); } }, h('b', {}, e.name), roleName(e.role))), h('button', { onclick: () => signOut() }, 'Sign out')); }
 function noAccess() { ev = null; clear(); nav.hidden = true; view.append(head('Waiting for access'), h('p', {}, `You're signed in as ${me?.email || 'a team member'}. Ask an admin to give you a job for the event, then tap Refresh.`), h('div', { className: 'row' }, h('button', { onclick: () => load().catch((e) => alert(e.message)) }, 'Refresh'), h('button', { onclick: () => signOut() }, 'Sign out'))); }
 async function load() {
   me = await rpc('my_access');
   if (!me?.active || !me.events.length) return noAccess();
   if (me.events.length > 1) return pickEvent();
-  ev = me.events[0]; open(''); scans.send();
+  ev = me.events[0]; open(''); scans.send(); packSales.send();
 }
 /** An admin may give or take away a job during the event, so look again every minute. */
 setInterval(async () => {

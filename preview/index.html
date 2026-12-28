@@ -4,57 +4,73 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-pjBi9JpsCmsI7scXloS5TR8XcCFtGnkWFk2RmUpu04M=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-++nzuTWk23Lnr2Taia2gcf1LWUD+n3eonHEO9yNhp1s='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-LfDjp57+0RTTs6P9OgA/HO57ZTZ7o4CDtwDZVCl6Q/Y=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-b+Puti0qqDGapBu47o3e6MvwQim04mc6nHzpA4Npvr4='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="KEC Events">
-<meta name="theme-color" content="#f0ede1">
+<meta name="theme-color" content="#1b3f9c">
 <title>Preview: KEC Makerspace Events</title>
 <style>
-:root { --red:#c92f2a; --blue:#1b3f9c; --teal:#0f7f7a; --ink:#1d1b18; --soft:#4b473e; --cream:#f0ede1; --line:#cfc8b5; --ok:#1e7e38; --amber:#e8a317; }
+/* The ticket's font. It has only some letters and digits, so use it for fixed titles, not for names. */
+@font-face { font-family: Sugar; src: url(data:font/ttf;base64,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); }
+/* Every section has its own color, taken from the ticket. Coupons are black like the pack covers. Red is only for problems. */
+:root { --hue:#1b3f9c; --tint:#dfe5f5; --red:#b3261e; --ink:#1d1b18; --soft:#575144; --cream:#f0ede1; --line:#e4dfce; --edge:#857d69; --seg:#e0dbc9; --ok:#1a6e32; --low:#8a5200; --amber:#e8a317; }
+body[data-tab=scan] { --hue:#0f716c; --tint:#dcefec; } body[data-tab=tours] { --hue:#8f5a14; --tint:#f8ebcf; } body[data-tab=dash] { --hue:#83429a; --tint:#efe2f3; } body[data-tab=more] { --hue:#575144; --tint:#e6e1d2; }
+body[data-tab=coupons], body[data-tab=sell], body[data-tab=swap], body[data-tab=count], body[data-tab=accept] { --hue:#1d1b18; --tint:#e6e1d2; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--cream); color: var(--ink); font: 17px/1.4 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
 [hidden] { display: none !important; }
-#app { height: 100dvh; display: flex; flex-direction: column; max-width: 860px; margin: 0 auto; padding-top: env(safe-area-inset-top); }
+#app { height: 100dvh; display: flex; flex-direction: column; max-width: 860px; margin: 0 auto; padding-top: env(safe-area-inset-top); background: linear-gradient(var(--hue), var(--hue)) top / 100% env(safe-area-inset-top) no-repeat; }
 main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; }
-h1 { font-size: 26px; margin: 0; color: var(--red); } h2 { font-size: 20px; margin: 18px 0 6px; } p { margin: 6px 0; }
+header { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: -16px -16px 16px; padding: 14px 16px 16px; min-height: 84px; background: var(--hue); color: #fff; } header > div:first-child { flex: 1; min-width: 110px; overflow-wrap: anywhere; }
+h1 { font: 400 32px/1.15 Sugar, system-ui, sans-serif; margin: 0; } header .soft, header .soft p { color: #fff; font-size: 16px; margin: 0; } header button { border-color: #fff; padding: 8px 12px; } header .row { gap: 8px; }
+h2 { font-size: 20px; margin: 20px 0 6px; } p { margin: 6px 0; } p:empty { margin: 0; }
 #strand { margin: 0; padding: 12px 16px; background: #fff; }
-.soft { color: var(--soft); font-size: 15px; } .bad { color: var(--red); font-weight: 700; } .big { font-size: 24px; font-weight: 700; color: var(--teal); margin: 12px 0 4px; }
-button, input { font: inherit; color: inherit; min-height: 46px; border-radius: 12px; }
-button { border: 1px solid var(--line); background: #fff; padding: 8px 16px; cursor: pointer; color: var(--blue); font-weight: 600; }
-button.main { background: var(--blue); color: #fff; border-color: var(--blue); width: 100%; min-height: 54px; }
+.soft { color: var(--soft); font-size: 16px; } .bad { color: var(--red); font-weight: 700; } .big { font-size: 24px; font-weight: 700; margin: 12px 0 4px; }
+button, input { font: inherit; color: inherit; min-height: 46px; border-radius: 14px; }
+button { border: 1px solid var(--edge); background: #fff; padding: 8px 16px; cursor: pointer; color: var(--hue); font-weight: 700; }
+button.main { background: var(--hue); color: #fff; border-color: var(--hue); width: 100%; min-height: 54px; }
 button.danger { color: var(--red); } button:disabled { opacity: .5; }
-button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-button[aria-pressed=true] { background: var(--blue); color: #fff; border-color: var(--blue); }
-label { display: block; margin: 10px 0; font-weight: 600; } input:not([type=checkbox]):not([type=radio]) { display: block; width: 100%; border: 1px solid #857d69; background: #fff; padding: 8px 12px; font-weight: 400; margin-top: 4px; }
-label.tick { display: flex; align-items: center; gap: 10px; font-weight: 400; margin: 0; min-height: 44px; } input[type=checkbox], input[type=radio] { min-height: 0; width: 22px; height: 22px; accent-color: var(--blue); }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--hue); outline-offset: 2px; } header button:focus-visible { outline-color: #fff; }
+button[aria-pressed=true] { background: var(--hue); color: #fff; border-color: var(--hue); }
+label { display: block; margin: 10px 0; font-weight: 600; } input:not([type=checkbox]):not([type=radio]) { display: block; width: 100%; border: 1px solid var(--edge); background: #fff; padding: 8px 14px; font-weight: 400; margin-top: 4px; } input::placeholder { color: var(--soft); opacity: 1; }
+#view input.find { min-height: 52px; margin: 0 0 12px; padding-left: 46px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23575144' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 4 4'/%3E%3C/svg%3E") 14px center / 23px no-repeat; }
+label.tick { display: flex; align-items: center; gap: 10px; font-weight: 400; margin: 0; min-height: 44px; } input[type=checkbox], input[type=radio] { min-height: 0; width: 22px; height: 22px; accent-color: var(--hue); }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
-.card { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 14px; padding: 12px 14px; margin: 5px 0; color: var(--ink); font-weight: 400; }
-.card b { display: block; }
-.pill { border-radius: 20px; padding: 3px 11px; font-size: 14px; font-weight: 700; background: #e6e3da; color: var(--ink); white-space: nowrap; } .pill.in { background: #d5ecda; color: #14572a; } .pill.no { background: #f8dcda; color: #8f1518; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 8px 0; } .stats div { background: #fff; border-radius: 14px; padding: 14px; } .stats b { display: block; font-size: 30px; line-height: 1.1; }
-nav { display: flex; background: #fff; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); }
-nav button { flex: 1; border: 0; border-radius: 0; padding: 6px 2px; min-height: 56px; font-size: 14px; background: none; color: var(--soft); min-width: 0; } nav button[aria-current=page] { color: var(--blue); box-shadow: inset 0 4px var(--blue); }
-.cam { position: relative; background: #000; border-radius: 16px; overflow: hidden; flex: 1; min-height: 190px; margin: 10px 0; display: flex; align-items: center; justify-content: center; } .cam.short { flex: none; height: 30vh; }
-.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .cam i { position: relative; height: min(62%, 260px); aspect-ratio: 1; border: 4px solid #ffffffd9; border-radius: 22px; } .cam p { position: absolute; color: #fff; padding: 20px; text-align: center; }
-.cam button { position: absolute; bottom: 20px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; } .stack { display: grid; gap: 8px; margin: 12px 0; }
+.seg { flex: none; display: flex; flex-wrap: wrap; background: var(--seg); border-radius: 14px; padding: 4px; margin: 0 0 12px; } .seg button { flex: 1 1 auto; border: 0; background: none; color: var(--ink); border-radius: 11px; padding: 6px 4px; } .seg button[aria-pressed=true] { background: var(--hue); color: #fff; }
+/* Cards next to each other join into one list. */
+.card { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 64px; text-align: left; background: #fff; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 12px 14px; color: var(--ink); font-weight: 400; overflow: hidden; }
+.card:not(.card + .card) { border-top-left-radius: 18px; border-top-right-radius: 18px; margin-top: 6px; } .card:not(:has(+ .card)) { border-bottom: 0; border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; margin-bottom: 8px; }
+button.card:focus-visible { outline-offset: -4px; } .card b { display: block; font-size: 18px; } .card .soft, .card .bad { display: block; font-size: 15px; } .card svg { color: var(--hue); }
+.stub { flex: none; align-self: stretch; margin: -12px 0 -12px -14px; width: 68px; display: grid; place-items: center; background: var(--tint); color: var(--hue); border-right: 2px dashed var(--cream); font-size: 18px; font-weight: 800; } .stub.when { width: 98px; } .card.next .stub { background: var(--hue); color: #fff; }
+.pill { font-size: 15px; font-weight: 700; color: var(--soft); white-space: nowrap; } .pill.in { color: var(--ok); } .pill.no { color: var(--red); } .pill.low { color: var(--low); } .pill.go { color: var(--hue); }
+.count { font-size: 76px; font-weight: 800; line-height: 1; letter-spacing: -2px; } .stats { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 14px 0; } .stats b { display: block; font-size: 26px; line-height: 1.2; }
+/* The total and the pay button stay in view, however many packs are listed. */
+@media (min-height: 540px) { .pay { position: sticky; bottom: -16px; background: var(--cream); padding: 6px 0 12px; } } .pay .big { margin: 0 0 6px; }
+.panel { background: #fff; border-radius: 18px; padding: 16px; display: grid; gap: 16px; }
+progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 14px; margin-top: 6px; border: 0; border-radius: 7px; background: var(--seg); overflow: hidden; } progress::-webkit-progress-bar { background: var(--seg); } progress::-webkit-progress-value { background: var(--hue); border-radius: 7px; } progress::-moz-progress-bar { background: var(--hue); border-radius: 7px; }
+svg { flex: none; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+nav { display: flex; background: #fff; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+nav button { flex: 1; min-width: 0; border: 0; background: none; padding: 2px 0; font-size: 14px; font-weight: 600; color: var(--soft); display: grid; justify-items: center; gap: 2px; } nav span { display: grid; place-items: center; width: 56px; height: 32px; border-radius: 16px; } nav button[aria-current=page] { color: var(--ink); } nav button[aria-current=page] span { background: var(--hue); color: #fff; }
+.cam { position: relative; background: #191816; border-radius: 24px; overflow: hidden; flex: 1; min-height: 190px; margin: 0 0 12px; display: flex; align-items: center; justify-content: center; } .cam.short { flex: none; height: 30vh; }
+.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .cam i { position: relative; height: min(66%, 260px); aspect-ratio: 1; border: 5px solid #fff; border-radius: 26px; clip-path: polygon(0 0, 25% 0, 25% 100%, 75% 100%, 75% 0, 100% 0, 100% 25%, 0 25%, 0 75%, 100% 75%, 100% 100%, 0 100%); }
+.cam.off { flex-direction: column; gap: 14px; padding: 16px; color: #fff; text-align: center; } .cam.off i, .cam.off video { display: none; } .cam p { margin: 0; }
 #result { position: fixed; inset: 0; z-index: 5; border: 0; border-radius: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px; font-size: 21px; font-weight: 400; color: #fff; background: #b3261e; }
-#result.ok { background: var(--ok); } #result.warn { background: var(--amber); color: var(--ink); } #result strong { font-size: 40px; line-height: 1.1; margin-bottom: 14px; } #result small { margin-top: 28px; font-size: 16px; }
-dialog { border: 0; border-radius: 20px; padding: 0; width: min(94vw, 520px); max-height: 88dvh; color: inherit; } dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: #0009; }
-dialog > div { padding: 18px 20px; } dialog .body { overflow-y: auto; padding-top: 0; padding-bottom: 4px; } dialog h2 { margin: 0; } dialog .foot button.main { width: auto; } dialog .foot { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-progress { width: 100%; height: 10px; accent-color: var(--teal); } a.call { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border-radius: 12px; background: var(--teal); color: #fff; font-weight: 700; text-decoration: none; margin-top: 6px; }
-.col { display: flex; flex-direction: column; } .sum { padding: 6px 2px; border-bottom: 1px solid var(--line); } .when { font-size: 20px; } .card.next { box-shadow: inset 6px 0 var(--teal); } .card.wrap { flex-wrap: wrap; } .card.wrap .grow { min-width: 130px; }
-nav { overflow-x: auto; } nav button { flex: 1 0 auto; padding: 6px 7px; } @media (max-width: 380px) { nav button { padding: 6px 4px; font-size: 13px; } }
+#result.ok { background: #1e7e38; } #result.warn { background: var(--amber); color: var(--ink); } #result strong { font-size: 40px; line-height: 1.1; margin-bottom: 14px; } #result small { margin-top: 28px; font-size: 16px; }
+dialog { border: 0; border-radius: 22px; padding: 0; width: min(94vw, 520px); max-height: 88dvh; color: inherit; } dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: #0009; }
+dialog > div { padding: 18px 20px; } dialog .body { overflow-y: auto; padding-top: 0; padding-bottom: 4px; } dialog h2 { margin: 0; } dialog .body h2 { margin-top: 18px; } dialog .foot button.main { width: auto; } dialog .foot { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+a.call { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border-radius: 14px; background: var(--hue); color: #fff; font-weight: 700; text-decoration: none; margin-top: 6px; }
+.col { display: flex; flex-direction: column; } .sum { padding: 8px 2px; border-bottom: 1px solid var(--seg); } .card.wrap { flex-wrap: wrap; } .card.wrap .grow { min-width: 130px; }
 #paper { display: none; }
 @media print { #app, dialog, #result { display: none !important; } html, body { height: auto; background: #fff; } #paper { display: block; } #paper section { break-inside: avoid; padding: 6mm 10mm; } #paper h1 { color: #000; } #paper table { width: 100%; border-collapse: collapse; } #paper th, #paper td { border: 1px solid #000; padding: 1.6mm 3mm; text-align: left; height: 8.6mm; } #paper td:first-child { width: 10mm; } #paper td:nth-child(3) { width: 40mm; } #paper td:last-child { width: 20mm; } }
 #demo { display: flex; gap: 10px; align-items: center; background: #1d1b18; color: #fff; padding: 6px 12px; font-size: 14px; } #demo button { min-height: 44px; padding: 4px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
-<div id="app"><p id="strand" class="bad" role="status" hidden></p><main id="view"></main><nav id="nav" hidden></nav></div><div id="paper"></div>
+<div id="app"><p id="strand" class="bad" role="status" hidden></p><main id="view"></main><nav id="nav" aria-label="Screens" hidden></nav></div><div id="paper"></div>
 <script>
 'use strict';
 // The page asks this pretend server, which runs in the same tab.
@@ -10182,6 +10198,12 @@ function h(tag, props = {}, ...kids) {
   e.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false && x !== ''));
   return e;
 }
+/** The small drawings in the bottom bar. */
+const ICONS = { scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16', people: 'M12.5 8a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.700a3.500 3.500 0 0 1 0 6.600M18 14.500c2.300.8 3.500 2.700 3.500 5.500', tours: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3.500 2',
+  coupons: 'M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6zM14 6v2M14 11v2M14 16v2', dash: 'M5 20v-6M12 20V4M19 20v-10', team: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0M6 16c0-1.500 1.300-2.500 3-2.500s3 1 3 2.500M15 10h3M15 14h3', more: 'M4 7h16M4 12h16M4 17h16',
+  swap: 'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4', count: 'M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M12 6h8M12 12h8M12 18h8', comp: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3.300 5M17 6h3c0 3-1 4.500-3.300 5M12 14v4M8 20h8' };
+ICONS.sell = ICONS.accept = ICONS.coupons;
+function icon(k) { const at = 'http://www.w3.org/2000/svg', s = document.createElementNS(at, 'svg'), p = document.createElementNS(at, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[k]); s.append(p); return s; }
 const show = (el, ...kids) => el.replaceChildren(...kids.flat().filter(Boolean));
 const time = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '');
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -10269,7 +10291,7 @@ function camera(onCode, { gate = new Gate(), short = false } = {}) {
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });
   let stream = null, stopped = false, lock = null, starting = false;
   const awake = async () => { const l = await navigator.wakeLock?.request('screen').catch(() => null); if (stopped) l?.release(); else lock = l; };
-  const note = (text) => { box.querySelector('p')?.remove(); box.querySelector('button')?.remove(); if (text) box.append(h('p', {}, text), h('button', { onclick: start }, 'Turn on the camera')); };
+  const note = (text) => { box.querySelector('p')?.remove(); box.querySelector('button')?.remove(); box.classList.toggle('off', !!text); if (text) box.append(h('p', {}, text), h('button', { onclick: start }, 'Turn on the camera')); };
   async function start() {
     if (starting || stopped) return;
     starting = true; note('');
@@ -10339,27 +10361,33 @@ function tabs() {
   return { admin: ['scan', 'people', 'tours', 'coupons', 'dash', 'team', 'more'], manager: ['scan', 'people', 'tours', 'coupons', 'dash', 'more'], desk: ['scan', 'people', 'tours', 'dash', 'more'],
     counter: ['sell', 'swap', 'count', ...c, 'more'], guide: ['tours', ...c, 'more'], tour_lead: ['tours', ...c, 'more'], vendor: ['accept', ...c, 'more'], lead: ['comp', 'more'] }[ev.role] || ['dash', ...c, 'more'];
 }
-const head = (title, sub) => h('header', {}, h('h1', {}, title), h('div', { className: 'soft' }, sub || ''));
+const head = (title, sub, act) => h('header', {}, h('div', {}, h('h1', {}, title), h('div', { className: 'soft' }, sub || '')), act);
+const seg = (names, now, pick) => names.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === now), onclick: (e) => { const bar = e.target.closest('.seg'); pick(x); bar.querySelector('[aria-pressed=true]')?.focus(); } }, x));
+const stub = (text, cls = '') => h('span', { className: 'stub ' + cls }, text), short = (no) => no.replace(/^.*-/, ''), commas = (t) => (t || '').replace(/ · /g, ', ');
 let screen_ = 0; // changes with every screen, so a late answer does not open a window on another one
-function clear() { screen_++; strand(); leave.forEach((f) => f()); leave = []; $('result')?.remove(); document.querySelectorAll('dialog').forEach((d) => d.remove()); view.replaceChildren(); view.scrollTop = 0; }
+function clear() { screen_++; strand(); leave.forEach((f) => f()); leave = []; $('result')?.remove(); document.querySelectorAll('dialog').forEach((d) => d.remove()); view.replaceChildren(); view.scrollTop = 0;
+  document.body.dataset.tab = ev ? tab : ''; document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--hue').trim(); }
 /** Runs now and then again and again until the screen changes. Returns a function that runs it at once. */
 function every(ms, work) {
   let on = true, timer; const go = async () => { clearTimeout(timer); if (!on) return; if (!document.hidden) await work(() => on); if (on) { clearTimeout(timer); timer = setTimeout(go, ms); } };
   leave.push(() => { on = false; clearTimeout(timer); }); go(); return go;
 }
+/** At most five in the bottom bar. With more, Live and Team are inside More. */
+const inMore = () => (tabs().length > 5 ? tabs().filter((k) => k === 'dash' || k === 'team') : []);
 function open(t) {
   if (busy) return;
   tab = tabs().includes(t) ? t : tabs()[0]; clear(); nav.hidden = false;
-  show(nav, tabs().map((k) => h('button', { onclick: () => open(k), ...(k === tab ? { 'aria-current': 'page' } : {}) }, NAMES[k])));
+  const hidden = inMore(), lit = hidden.includes(tab) ? 'more' : tab;
+  show(nav, tabs().filter((k) => !hidden.includes(k)).map((k) => h('button', { onclick: () => open(k), ...(k === lit ? { 'aria-current': 'page' } : {}) }, h('span', {}, icon(k)), NAMES[k])));
   SCREENS[tab]();
 }
 
 const SCREENS = {
   scan() {
-    const info = h('p', { className: 'soft', role: 'status' });
+    const info = h('p', { className: 'soft', role: 'status' }), last = h('div'), lastScan = (o, text, cls) => show(last, lineCard(o.name, 'Last scan, ' + o.ticket_no, h('span', { className: 'pill ' + cls }, text)));
     const waiting = () => { const n = Object.keys(scans.waiting()).length; info.textContent = n ? n + ' scans wait for the internet. Keep this page open.' : 'Point the camera at the ticket QR'; };
     const issues = h('div'); const drawIssues = () => show(issues, scans.problems.map((p) => h('p', { className: 'bad' }, p)), scans.problems.length && h('button', { onclick: () => { scans.problems.length = 0; drawIssues(); } }, 'I have read this'));
-    view.append(head('Entry'), info, issues, camera(async (code) => {
+    view.append(head('Entry', info), issues, camera(async (code) => {
       if (busy) return;
       if (!code.startsWith('MSE1:T:')) return result('bad', 'Not valid', 'This is not an event ticket QR.');
       const again = (at) => result('warn', 'Already scanned here', `This phone scanned this ticket at ${time(at)}.`, 'Check their ID before letting them in.');
@@ -10367,8 +10395,8 @@ const SCREENS = {
       busy = true; info.textContent = 'Checking...';
       try {
         const o = await scans.check(code);
-        if (o.result === 'ok') { scans.remember(code, new Date().toISOString()); result('ok', o.name, o.category, o.ticket_no, 'Welcome!'); }
-        else if (o.result === 'already') { scans.remember(code, o.first_at); result('warn', o.comes_back ? 'Coming back in' : 'Already entered', `${o.name} · ${o.ticket_no}`, o.comes_back && o.category, `First scanned at ${time(o.first_at)}${o.first_by ? ' by ' + o.first_by : ''}`, 'Check their ID before letting them in.'); }
+        if (o.result === 'ok') { scans.remember(code, new Date().toISOString()); lastScan(o, 'In ' + time(new Date().toISOString()), 'in'); result('ok', o.name, o.category, o.ticket_no, 'Welcome!'); }
+        else if (o.result === 'already') { scans.remember(code, o.first_at); lastScan(o, o.comes_back ? 'Coming back' : 'Already entered', 'low'); result('warn', o.comes_back ? 'Coming back in' : 'Already entered', `${o.name} · ${o.ticket_no}`, o.comes_back && o.category, `First scanned at ${time(o.first_at)}${o.first_by ? ' by ' + o.first_by : ''}`, 'Check their ID before letting them in.'); }
         else if (o.result === 'early') result('warn', 'Too early', `${o.name} · ${o.ticket_no}`, `${o.category} ticket. Entry opens at ${time(o.opens_at)}.`);
         else result('bad', 'Not valid', o.message, o.name);
       } catch (e) {
@@ -10377,25 +10405,28 @@ const SCREENS = {
         else { scans.save(code); result('warn', 'Saved offline', "No connection, so this ticket couldn't be checked.", 'Check their ID. It will sync when the internet is back. Keep this page open.'); }
       }
       busy = false; waiting();
-    }));
+    }), last);
     every(3000, async () => { if (!busy) waiting(); drawIssues(); });
   },
   people() {
-    const body = h('div', { className: 'grow' });
+    const sub = h('span'), bar = h('div', { className: 'seg' }), body = h('div', { className: 'grow' }); let reload = () => {};
+    view.append(head('People', sub, ev.role === 'admin' && h('button', { onclick: () => editGuest(null, () => reload()) }, 'Add guest')));
+    inEvent('event_stats').then((s) => { sub.textContent = `${s.arrived} of ${s.tickets} arrived`; }).catch(() => {});
     if (!isManager() && !leads()) { view.append(body); return everyone(body); }
-    const pick = (comps) => { show(bar, h('button', { 'aria-pressed': String(!comps), onclick: () => pick(false) }, 'Everyone'), h('button', { 'aria-pressed': String(comps), onclick: () => pick(true) }, 'Competitions')); leave.forEach((f) => f()); leave = []; body.replaceChildren(); (comps ? competitions : everyone)(body); };
-    const bar = h('div', { className: 'chips' }); view.append(bar, body); pick(false);
+    const pick = (k) => { show(bar, seg(['Everyone', 'Competitions'], k, pick)); leave.forEach((f) => f()); leave = []; body.replaceChildren(); reload = (k === 'Everyone' ? everyone : competitions)(body); };
+    view.append(bar, body); pick('Everyone');
   },
   comp() { const body = h('div'); view.append(head('Competition', 'Who has arrived'), body); competitions(body); },
   dash() {
-    const box = h('div'); view.append(head('Live', ev.name), box);
+    const box = h('div'); view.append(head('Live', 'Updates every 10 seconds'), box);
     every(10000, async (on) => {
       try {
         const s = await inEvent('event_stats'); if (!on()) return;
-        const stat = (l, v) => h('div', {}, h('b', {}, String(v)), l);
-        show(box, h('div', { className: 'stats' }, stat('Arrived', s.arrived), stat('Tickets', s.tickets), stat('Last hour', s.last_hour), stat('Emails to send', s.emails_pending), s.coupons_sold_rs > 0 && stat('Coupons sold', 'Rs ' + s.coupons_sold_rs), s.coupons_sold_rs > 0 && stat('Coupons used', s.coupons_used)),
+        const stat = (l, v) => h('div', {}, h('b', {}, String(v)), l), bar = (n, all, name) => h('progress', { max: Math.max(1, all), value: n, 'aria-label': name });
+        show(box, h('div', { className: 'count' }, String(s.arrived)), h('p', {}, `arrived out of ${s.tickets} tickets`), bar(s.arrived, s.tickets, 'Arrived'),
+          h('div', { className: 'stats' }, stat('in the last hour', s.last_hour), stat('emails to send', s.emails_pending), s.coupons_sold_rs > 0 && stat('coupons sold', rs(s.coupons_sold_rs)), s.coupons_sold_rs > 0 && stat('coupons used', s.coupons_used)),
           s.emails_failed > 0 && h('p', { className: 'bad' }, s.emails_failed + ' ticket emails failed. Look for "Email failed" in People.'), h('h2', {}, 'By category'),
-          s.by_category.map((c) => h('div', {}, h('div', { className: 'row' }, h('span', { className: 'grow' }, c.category), h('b', {}, `${c.arrived} / ${c.tickets}`)), h('progress', { max: Math.max(1, c.tickets), value: c.arrived, 'aria-label': c.category }))), h('p', { className: 'soft' }, 'Updates every 10 seconds'));
+          s.by_category.length > 0 && h('div', { className: 'panel' }, s.by_category.map((c) => h('div', {}, h('div', { className: 'row' }, h('span', { className: 'grow' }, c.category), h('b', {}, `${c.arrived} of ${c.tickets}`)), bar(c.arrived, c.tickets, c.category)))));
       } catch (e) { if (on()) { box.querySelector('.old')?.remove(); box.prepend(h('p', { className: 'bad old' }, e.message)); } }
     });
   },
@@ -10426,26 +10457,27 @@ const SCREENS = {
       }
       busy = false; calm();
     };
-    view.append(head(ev.vendor_name || 'Accept Coupon'), sub, camera(take, { gate }), h('div', { className: 'row' }, typeInstead('Number on the coupon', take)), mine);
+    view.append(head('Accept coupons', ev.vendor_name), sub, camera(take, { gate }), h('div', { className: 'row' }, typeInstead('Number on the coupon', take)), mine);
     totals();
   },
   coupons() {
-    const parts = { Overview: couponOverview, Sell: sellPacks, 'Exchange or refund': takeBack, 'Count and pay': countStalls }, bar = h('div', { className: 'chips' }), body = h('div', { className: 'grow col' }); view.append(bar, body);
-    const pick = (k) => { if (busy) return; show(bar, Object.keys(parts).map((x) => h('button', { 'aria-pressed': String(x === k), onclick: () => pick(x) }, x))); leave.forEach((f) => f()); leave = []; body.replaceChildren(); parts[k](body); }; pick('Overview');
+    const parts = { Overview: couponOverview, Sell: sellPacks, Exchange: takeBack, Count: countStalls }, bar = h('div', { className: 'seg' }), body = h('div', { className: 'grow col' }); view.append(body);
+    const pick = (k) => { if (busy) return; show(bar, seg(Object.keys(parts), k, pick)); leave.forEach((f) => f()); leave = []; body.replaceChildren(); parts[k](body); body.querySelector('header').after(bar); }; pick('Overview');
   },
   team() {
-    const box = h('div'); view.append(head('Team', 'People sign up here or in the app, then you give them a job'), box);
-    const load = async () => { try { const u = await inEvent('admin_users'); show(box, u.map((p) => h('button', { className: 'card', onclick: () => member(p, load) }, h('div', { className: 'grow' }, h('b', {}, p.full_name || p.email), h('span', { className: 'soft' }, [p.email, p.label, p.vendor, ...(p.competitions || [])].filter(Boolean).join(' · '))),
+    const box = h('div'); view.append(head('Team', 'People sign up first, then you give them a job'), box);
+    const load = async () => { try { const u = await inEvent('admin_users'); show(box, u.map((p) => h('button', { className: 'card', onclick: () => member(p, load) }, h('div', { className: 'grow' }, h('b', {}, p.full_name || p.email), h('span', { className: 'soft' }, p.email), h('span', { className: 'soft' }, [p.label, p.vendor, ...(p.competitions || [])].filter(Boolean).join(', '))),
       h('span', { className: 'pill' + (p.active ? '' : ' no') }, !p.active ? 'Disabled' : p.is_admin ? 'Admin' : p.role ? roleName(p.role) : 'No access')))); } catch (e) { show(box, h('p', { className: 'bad' }, e.message)); } };
     load();
   },
   more() {
     const box = h('div'), [dl] = input("This phone's name (shown on scans)", keep.get('device'), { oninput: (e) => keep.set('device', e.target.value.slice(0, 40)) });
-    view.append(head(ev.name, [me.email, roleName(ev.role), ev.label].filter(Boolean).join(' · ')), dl, h('div', { className: 'row' }, me.events.length > 1 && h('button', { onclick: pickEvent }, 'Switch event'), h('button', { onclick: () => {
+    view.append(head('More', ev.name), ...inMore().map((k) => h('button', { className: 'card', onclick: () => open(k) }, icon(k), h('div', { className: 'grow' }, h('b', {}, NAMES[k]), h('span', { className: 'soft' }, k === 'dash' ? 'How many people have arrived' : 'Give people their jobs')))),
+      h('p', {}, h('b', {}, [roleName(ev.role), ev.label].filter(Boolean).join(', ')), h('br'), me.email), dl, h('div', { className: 'row' }, me.events.length > 1 && h('button', { onclick: pickEvent }, 'Switch event'), h('button', { onclick: () => {
       if (!unsent()) return signOut(); const a = Object.keys(scans.waiting()).length, b = packSales.mine().length;
       dialog('Not everything is sent yet', [a > 0 && h('p', {}, `Entry scans waiting: ${a}. If you sign out now, they wait until a Registration Desk person signs in on this phone.`), b > 0 && h('p', {}, `Coupon sales waiting: ${b}. If you sign out now, they wait until you sign in on this phone again with the Coupon Counter job.`)].filter(Boolean), h('button', { className: 'danger', onclick: () => signOut() }, 'Sign out anyway'), closeButton('Stay signed in'));
     } }, 'Sign out')), box);
-    if (isManager()) inEvent('recent_activity', { p_limit: 60 }).then((l) => show(box, h('h2', {}, 'Recent activity'), l.map((x) => h('p', {}, h('b', {}, `${time(x.at)} · ${x.who}`), h('br'), `${x.action.replace(/_/g, ' ')} ${x.ref} → ${x.result}`)))).catch(() => {});
+    if (isManager()) inEvent('recent_activity', { p_limit: 60 }).then((l) => show(box, h('h2', {}, 'Recent activity'), l.map((x) => lineCard(x.who, `${[x.action.replace(/_/g, ' '), x.ref].filter(Boolean).join(' ')}: ${x.result || ''}`, h('span', { className: 'pill' }, time(x.at)))))).catch(() => {});
   },
 };
 
@@ -10465,7 +10497,7 @@ function readPack(code) {
   const t = /^([PXC](?:1000|500|300|200|100))(\d{4,5})[A-Z0-9]{4}$/.exec(code.toUpperCase().replace(/[^A-Z0-9]/g, '')); return t && !code.startsWith('MSE1:') ? { code, label: t[1] + '-' + t[2], price: Number(t[1].slice(1)) } : null;
 }
 const rs = (n) => 'Rs ' + Number(n).toLocaleString('en-US');
-const lineCard = (a, b, ...more) => h('div', { className: 'card' }, h('div', { className: 'grow' }, h('b', {}, a), h('span', { className: 'soft' }, b)), ...more);
+const lineCard = (a, b, ...more) => h('div', { className: 'card' }, h('div', { className: 'grow' }, h('b', {}, a), [b].flat().filter(Boolean).map((x) => h('span', { className: 'soft' }, x))), ...more);
 const cartCard = (c, busy_, remove) => lineCard(c.label, rs(c.price), h('button', { disabled: busy_, 'aria-label': 'Remove ' + c.label, onclick: remove }, '✕'));
 
 /** Every sale is written down on this device first and removed once the server has it, so a sale is never lost and never charged twice. */
@@ -10493,17 +10525,17 @@ const packSales = {
 const canSell = () => !!ev && ['admin', 'manager', 'counter'].includes(ev.role);
 
 function sellPacks(box) {
-  const store = 'packs:' + ev.id, cart = tabStore.get(store, []), msg = h('p', { className: 'bad', role: 'alert' }), list = h('div', { className: 'grow' }), foot = h('div'), info = h('div'), mine = h('p', { className: 'soft' });
+  const store = 'packs:' + ev.id, cart = tabStore.get(store, []), msg = h('p', { className: 'bad', role: 'alert' }), list = h('div', { className: 'grow' }), foot = h('div', { className: 'pay' }), info = h('div'), mine = h('p', { className: 'soft' });
   let method = 'cash';
   const totals = async () => { try { const c = (await inEvent('coupon_report')).counters.find((x) => !isManager() || x.counter === (ev.label || me.full_name || me.email)); mine.textContent = c ? `My totals: cash ${rs(c.cash)} (refunds ${rs(c.refunds)} already taken off), eSewa ${rs(c.esewa)}, ${c.packs} packs` : ''; } catch {} };
   const drawInfo = () => { const n = packSales.mine().length, bad = packSales.problems(); show(info, n > 0 && h('p', { className: 'bad' }, `Sales saved on this phone, not sent yet: ${n}. They are sent when the internet is back.`), ...bad.map((p) => h('p', { className: 'bad' }, p)), bad.length > 0 && h('button', { onclick: () => { keep.set(packSales.bad(), []); drawInfo(); } }, 'I told a manager')); };
   const draw = () => {
     tabStore.set(store, cart); const total = cart.reduce((n, c) => n + c.price, 0);
-    show(list, cart.map((c) => cartCard(c, busy, () => { cart.splice(cart.indexOf(c), 1); draw(); })));
+    show(list, cart.length ? cart.map((c) => cartCard(c, busy, () => { cart.splice(cart.indexOf(c), 1); draw(); })) : h('p', { className: 'soft' }, 'Packs you scan are listed here.'));
     show(foot, h('div', { className: 'row' }, h('span', { className: 'grow' }, cart.length === 1 ? '1 pack' : cart.length + ' packs'), h('span', { className: 'big' }, rs(total))),
-      h('div', { className: 'chips' }, [['cash', 'Cash'], ['esewa', 'eSewa']].map(([k, l]) => h('button', { disabled: busy, 'aria-pressed': String(method === k), onclick: () => { method = k; draw(); } }, l))),
+      h('div', { className: 'seg' }, [['cash', 'Cash'], ['esewa', 'eSewa']].map(([k, l]) => h('button', { disabled: busy, 'aria-pressed': String(method === k), onclick: () => { method = k; draw(); } }, l))),
       method === 'esewa' && h('p', { className: 'soft' }, 'Look for the money in our own account first. A screenshot is not enough.'),
-      h('button', { className: 'main', disabled: busy || !cart.length, onclick: sell }, `Payment received: ${rs(total)}`), mine); drawInfo();
+      h('button', { className: 'main', disabled: busy || !cart.length, onclick: sell }, `Payment received: ${rs(total)}`)); drawInfo();
   };
   const add = (code) => {
     if (busy) return;
@@ -10529,7 +10561,7 @@ function sellPacks(box) {
     }
     busy = false; packSales.now = null; draw(); strand();
   }
-  box.append(head('Sell coupons', ev.label || 'Scan the black cover of each pack'), camera(add, { short: true }), h('div', { className: 'row' }, typeInstead('Number on the cover', add, 'For example P200-0012-K7QP')), msg, info, list, foot);
+  box.append(head('Sell coupons', ev.label || 'Scan the black cover of each pack'), camera(add, { short: true }), h('div', { className: 'row' }, typeInstead('Number on the cover', add, 'For example P200-0012-K7QP')), msg, info, list, foot, mine);
   draw(); totals(); every(5000, async () => { drawInfo(); });
 }
 
@@ -10539,7 +10571,7 @@ function takeBack(box) {
     const a = sum(inn), b = sum(out), part = (title, l, hint) => [h('h2', {}, `${title}: ${rs(sum(l))}`), ...(l.length ? l.map((c) => cartCard(c, busy, () => { l.splice(l.indexOf(c), 1); draw(); })) : [h('p', { className: 'soft' }, hint)])];
     show(body, ...part('Coming back', inn, 'Scan each coupon the visitor returns.'), ...part('Packs going out', out, 'Only for an exchange: scan the cover of the new pack.'),
       out.length > 0 && a !== b && h('p', { className: 'bad' }, 'Both sides must be the same amount.'), !out.length && a > 500 && h('p', { className: 'bad' }, 'A refund can be at most Rs 500 for each person.'),
-      out.length ? h('button', { className: 'main', disabled: !inn.length || a !== b, onclick: finish }, `Exchange ${rs(a)}`) : h('button', { className: 'main', disabled: !inn.length || a > 500, onclick: finish }, `Give back ${rs(a)} in cash`));
+      h('div', { className: 'pay' }, out.length ? h('button', { className: 'main', disabled: !inn.length || a !== b, onclick: finish }, `Exchange ${rs(a)}`) : h('button', { className: 'main', disabled: !inn.length || a > 500, onclick: finish }, `Give back ${rs(a)} in cash`)));
   };
   const add = async (code) => {
     if (checking.has(code)) return; checking.add(code); const no = (m) => { beep(false); msg.textContent = m; };
@@ -10572,7 +10604,7 @@ function countStalls(box) {
   let all = [], picked = null, timer; const err = h('p', { className: 'bad', role: 'alert' }), body = h('div'), money = h('div'), trays = h('div'); box.append(head('Count a stall', 'After the stall hands in its box'), err, body);
   const load = async () => { try { all = await inEvent('stall_list'); err.textContent = ''; return true; } catch (e) { err.textContent = e.message; return false; } }, now = () => all.find((v) => v.id === picked);
   const soon = () => { clearTimeout(timer); timer = setTimeout(async () => { if (picked && await load()) drawMoney(); }, 700); }; leave.push(() => { clearTimeout(timer); picked = null; });
-  const choose = () => { picked = null; show(body, all.length ? all.map((v) => h('button', { className: 'card', onclick: () => openStall(v.id) }, h('div', { className: 'grow' }, h('b', {}, v.name), h('span', { className: 'soft' }, `${v.coupons} coupons scanned or counted · trays ${v.trays.length}`)), h('span', { className: 'pill' + (v.paid ? ' in' : '') }, v.paid ? 'Paid' : 'Open'))) : h('p', {}, 'No stalls yet. Add them when you give a Vendor their job in Team, or in Supabase under vendors.')); };
+  const choose = () => { picked = null; show(body, all.length ? all.map((v) => h('button', { className: 'card', onclick: () => openStall(v.id) }, h('div', { className: 'grow' }, h('b', {}, v.name), h('span', { className: 'soft' }, `${v.coupons} coupons scanned or counted, trays ${v.trays.length}`)), h('span', { className: 'pill' + (v.paid ? ' in' : '') }, v.paid ? 'Paid' : 'Open'))) : h('p', {}, 'No stalls yet. Add them when you give a Vendor their job in Team, or in Supabase under vendors.')); };
   function drawMoney() {
     const v = now(); if (!v) return choose();
     show(trays, v.trays.map((t) => lineCard('Tray ' + t.box, `Rs 10 × ${t.n10}, Rs 20 × ${t.n20} = ${rs(t.n10 * 10 + t.n20 * 20)}`, !v.paid && h('button', { onclick: () => tray(t) }, 'Change'))), !v.paid && h('button', { onclick: () => tray() }, v.trays.length ? '+ Another tray' : 'Enter the tray count'));
@@ -10626,9 +10658,9 @@ function couponOverview(box) {
       const [r, packs] = await Promise.all([inEvent('coupon_report'), inEvent('packs_list')]); if (!on()) return;
       const names = { P1000: 'Rs 1,000 packs', P500: 'Rs 500 packs', P200: 'Rs 200 packs', X100: 'Exchange packs, Rs 100', C300: 'Stall change, Rs 300' };
       show(list, h('h2', {}, 'Packs'), ...(packs.length ? packs.map((p) => lineCard(names[p.kind], `${p.left} left of ${p.printed}`, p.left < 10 && h('span', { className: 'pill no' }, 'Running low'))) : [h('p', { className: 'soft' }, 'None printed yet. Use the coupon print page.')]),
-        h('h2', {}, 'Counters'), ...(r.counters.length ? r.counters.map((x) => lineCard(x.counter, `cash ${rs(x.cash)} (refunds ${rs(x.refunds)} taken off) · eSewa ${rs(x.esewa)} · ${x.packs} packs · ${x.returned} coupons returned`)) : [h('p', { className: 'soft' }, 'No sales yet.')]),
-        h('h2', {}, 'Stalls'), ...(r.vendors.length ? r.vendors.map((x) => lineCard(x.vendor, `sales ${rs(x.gross)} · our share ${rs(x.makerspace_share)} · pay ${rs(x.payout)}${x.tray_missing ? ' · tray not counted yet' : ''}`, h('span', { className: 'pill' + (x.paid ? ' in' : '') }, x.paid ? 'Paid' : 'Open'))) : [h('p', { className: 'soft' }, 'No stalls yet.')]),
-        h('h2', {}, 'Coupons'), ...(r.types || []).map((x) => lineCard(`${x.code} ${x.name}`, `printed ${x.printed} · sold ${x.sold} · used ${x.used} · returned ${x.returned}`)));
+        h('h2', {}, 'Counters'), ...(r.counters.length ? r.counters.map((x) => lineCard(x.counter, [`Cash ${rs(x.cash)} (refunds ${rs(x.refunds)} taken off)`, `eSewa ${rs(x.esewa)}`, `${x.packs} packs sold, ${x.returned} coupons returned`])) : [h('p', { className: 'soft' }, 'No sales yet.')]),
+        h('h2', {}, 'Stalls'), ...(r.vendors.length ? r.vendors.map((x) => lineCard(x.vendor, [`Sales ${rs(x.gross)}, our share ${rs(x.makerspace_share)}`, `Pay the stall ${rs(x.payout)}`, x.tray_missing && 'Tray not counted yet'], h('span', { className: 'pill' + (x.paid ? ' in' : '') }, x.paid ? 'Paid' : 'Open'))) : [h('p', { className: 'soft' }, 'No stalls yet.')]),
+        h('h2', {}, 'Coupons'), ...(r.types || []).map((x) => lineCard(`${x.code} ${x.name}`, `Printed ${x.printed}, sold ${x.sold}, used ${x.used}, returned ${x.returned}`)));
     } catch (e) { if (on()) show(list, h('p', { className: 'bad' }, e.message)); }
   });
 }
@@ -10636,24 +10668,25 @@ function couponOverview(box) {
 // ---------- Makerspace tours ----------
 function toursScreen() {
   const crew = ['admin', 'manager', 'guide', 'tour_lead'].includes(ev.role), boss = isManager() || ev.role === 'tour_lead', desk = isManager() || ev.role === 'desk', cancels = desk || boss;
-  let data = null, picked = null, old = false, draw = () => {}; const err = h('p', { className: 'bad', role: 'alert' }), body = h('div'); view.append(head('Makerspace tours', desk ? 'Tap a time to book' : 'Tap a tour to see who is coming'), err, body);
-  const load = async () => { try { data = await inEvent('tour_list'); err.textContent = ''; draw(); } catch (e) { err.textContent = e instanceof Offline ? 'No connection. This list may be old. Use the printed sheets.' : e.message; } };
+  let data = null, loaded = false, picked = null, old = false, draw = () => {}; const err = h('p', { className: 'bad', role: 'alert' }), body = h('div'), acts = h('div', { className: 'row' }); view.append(head('Tours', desk ? 'Tap a time to book' : 'Tap a tour to see who is coming', acts), err, body);
+  const load = async () => { try { data = await inEvent('tour_list'); loaded = true; err.textContent = ''; draw(); } catch (e) { err.textContent = e instanceof Offline ? 'No connection. This list may be old. Use the printed sheets.' : e.message; } };
   const over = (t) => new Date(t.ends_at) <= new Date(data.now), begun = (t) => new Date(t.starts_at) <= new Date(data.now), left = (t) => (crew ? t.capacity - t.taken : t.desk_left);
   const cleanup = () => { leave.forEach((f) => f()); leave = []; };
   function list() {
     cleanup(); picked = null; const box = h('div'); show(body, box);
     draw = () => {
       const l = data.tours.filter((t) => old || !over(t)), next = data.tours.find((t) => t.mine && !over(t));
-      show(box, boss && h('div', { className: 'chips' }, isManager() && h('button', { onclick: timetable }, data.tours.length ? 'Change the timetable' : 'Make the timetable'), data.tours.length > 0 && h('button', { onclick: printTours }, 'Print the paper sheets')),
-        !data.tours.length && h('p', {}, 'No tours yet. A manager makes the timetable.'),
-        ...l.map((t) => h('button', { className: 'card' + (t === next ? ' next' : ''), onclick: () => openTour(t.id) }, h('div', { className: 'grow' }, h('b', { className: 'when' }, t.time), h('span', { className: 'soft' }, [t === next ? 'Your next tour' : t.guide || 'No guide yet', `${t.taken} booked`, crew && begun(t) && `${t.people.filter((p) => p.status === 'arrived').length} came`].filter(Boolean).join(' · '))),
-          h('span', { className: 'pill' + (t.closed || left(t) < 1 ? ' no' : ' in') }, t.closed ? 'Closed' : over(t) ? 'Over' : begun(t) && !crew ? 'Started' : left(t) < 1 ? 'Full' : `${left(t)} of ${t.capacity} left`))),
+      show(acts, loaded && boss && data.tours.length > 0 && h('button', { onclick: printTours }, 'Print'), loaded && isManager() && h('button', { onclick: timetable }, 'Timetable'));
+      show(box,
+        loaded && !data.tours.length && h('p', {}, 'No tours yet. A manager makes the timetable.'),
+        ...l.map((t) => h('button', { className: 'card' + (t === next ? ' next' : ''), onclick: () => openTour(t.id) }, stub(t.time, 'when'), h('div', { className: 'grow' }, h('b', {}, t === next ? 'Your next tour' : t.guide || 'No guide yet'), h('span', { className: 'soft' }, [`${t.taken} booked`, crew && begun(t) && `${t.people.filter((p) => p.status === 'arrived').length} came`].filter(Boolean).join(', '))),
+          h('span', { className: 'pill' + (t.closed || left(t) < 1 ? ' no' : over(t) || (begun(t) && !crew) ? '' : left(t) < 4 ? ' low' : ' in') }, t.closed ? 'Closed' : over(t) ? 'Over' : begun(t) && !crew ? 'Started' : left(t) < 1 ? 'Full' : left(t) === 1 ? '1 place left' : `${left(t)} places left`))),
         !old && data.tours.some(over) && h('button', { onclick: () => { old = true; draw(); } }, 'Show earlier tours'));
     };
     every(8000, load);
   }
   function openTour(id) {
-    cleanup(); picked = id; const info = h('div'), people = h('div'), msg = h('p', { className: 'bad', role: 'alert' }), found = h('div'), get = () => data.tours.find((t) => t.id === id);
+    cleanup(); picked = id; acts.replaceChildren(); const info = h('div'), people = h('div'), msg = h('p', { className: 'bad', role: 'alert' }), found = h('div'), get = () => data.tours.find((t) => t.id === id);
     const act = async (fn, args, e) => { if (e) e.target.disabled = true; try { await inEvent(fn, args); msg.textContent = ''; } catch (x) { beep(false); msg.textContent = x.message; } load(); };
     async function book(code, person, job = uuid(), move = false) {
       if (busy) return; busy = true;
@@ -10667,11 +10700,11 @@ function toursScreen() {
     }
     const scan = (code) => { if (code.startsWith('MSE1:') && !code.startsWith('MSE1:T:')) return result('bad', 'Not a ticket', 'Scan the ticket QR.'); if (code.startsWith('MSE1:') || /^[a-z]+-\d+$/i.test(code)) book(code, null); else result('bad', 'Not a ticket', 'Use the ticket QR, or a number like KMM-0012.'); };
     const [sl, q] = input('Or search by name', '', { type: 'search' }); let timer, turn = 0; leave.push(() => clearTimeout(timer));
-    q.oninput = () => { clearTimeout(timer); timer = setTimeout(async () => { const mine = ++turn, v = q.value.trim(); if (v.length < 2) return found.replaceChildren(); try { const l = await inEvent('search_attendees', { p_q: v, p_limit: 12 }); if (mine === turn) show(found, l.length ? l.filter((p) => p.status !== 'void').map((p) => h('button', { className: 'card', onclick: () => book(null, p.id) }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, `${p.ticket_no} · ${p.category}`)), h('span', { className: 'pill' }, 'Book'))) : h('p', {}, 'Nobody found.')); } catch (e) { msg.textContent = e.message; } }, 300); };
+    q.oninput = () => { clearTimeout(timer); timer = setTimeout(async () => { const mine = ++turn, v = q.value.trim(); if (v.length < 2) return found.replaceChildren(); try { const l = await inEvent('search_attendees', { p_q: v, p_limit: 12 }); if (mine === turn) show(found, l.length ? l.filter((p) => p.status !== 'void').map((p) => h('button', { className: 'card', onclick: () => book(null, p.id) }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, `${p.ticket_no}, ${commas(p.category)}`)), h('span', { className: 'pill go' }, 'Book'))) : h('p', {}, 'Nobody found.')); } catch (e) { msg.textContent = e.message; } }, 300); };
     const usable = (t) => !over(t) && !t.closed && (crew || !begun(t)), t0 = get(), can = usable(t0);
     draw = () => {
       const t = get(); if (!t) return list(); if (usable(t) !== can) return openTour(id); const came = t.people.filter((p) => p.status === 'arrived').length;
-      show(info, h('p', { className: 'big' }, `${t.closed ? 'Closed · ' : ''}${t.taken} of ${t.capacity} booked${crew ? ` · ${came} here` : ''}`), h('p', { className: 'soft' }, `Guide: ${t.guide || 'nobody yet'}${!crew && t.walk_ups ? `. ${t.walk_ups} places are kept for people who walk up.` : ''}`),
+      show(info, h('p', { className: 'big' }, `${t.closed ? 'Closed. ' : ''}${t.taken} of ${t.capacity} booked${crew ? `, ${came} here` : ''}`), h('p', { className: 'soft' }, `Guide: ${t.guide || 'nobody yet'}${!crew && t.walk_ups ? `. ${t.walk_ups} places are kept for people who walk up.` : ''}`),
         boss && h('div', { className: 'chips' }, data.guides.map((g) => h('button', { 'aria-pressed': String(g.id === t.guide_id), onclick: (e) => act('tour_set', { p_tour: id, p_closed: t.closed, p_guide: g.id }, e) }, g.name)), h('button', { className: t.closed ? '' : 'danger', onclick: (e) => act('tour_set', { p_tour: id, p_closed: !t.closed, p_guide: t.guide_id }, e) }, t.closed ? 'Open this tour' : 'Close this tour')),
         t.closed && t.taken > 0 && h('p', { className: 'bad' }, `Still booked here: ${t.taken}. Move them to another time.`));
       show(people, h('h2', {}, 'People'), ...(t.people.length ? t.people.map((p) => h('div', { className: 'card wrap' }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, p.ticket_no)),
@@ -10700,23 +10733,23 @@ function toursScreen() {
 }
 
 function everyone(box) {
-  const [label, q] = input('Search by name, ticket number' + (isManager() ? ', role, email or phone' : ' or role'), '', { type: 'search' }), list = h('div'); let turn = 0, timer;
+  const q = h('input', { type: 'search', className: 'find', autocomplete: 'off', placeholder: 'Name, ticket number' + (isManager() ? ' or phone' : ' or role'), 'aria-label': 'Search by name, ticket number' + (isManager() ? ', role, email or phone' : ' or role') }), list = h('div'); let turn = 0, timer;
   const load = async () => {
     const mine = ++turn;
     try {
       const l = await inEvent('search_attendees', { p_q: q.value.trim(), p_limit: 100 }); if (mine !== turn) return;
-      show(list, l.length ? l.map((p) => h('button', { className: 'card', onclick: () => guest(p, load) }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, [p.ticket_no, p.category, p.email].filter(Boolean).join(' · '))),
-        isManager() && p.email && p.email_status !== 'sent' && h('span', { className: 'pill' + (p.email_status === 'failed' ? ' no' : '') }, p.email_status === 'failed' ? 'Email failed' : 'To send'), arrivedPill(p))) : h('p', {}, 'Nobody found.'));
+      show(list, l.length ? l.map((p) => h('button', { className: 'card', onclick: () => guest(p, load) }, stub(short(p.ticket_no)), h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, commas(p.category)),
+        isManager() && p.email && p.email_status !== 'sent' && h('span', { className: p.email_status === 'failed' ? 'bad' : 'soft' }, p.email_status === 'failed' ? 'Email failed' : 'Email to send')), arrivedPill(p))) : h('p', {}, 'Nobody found.'));
     } catch (e) { if (mine === turn) show(list, h('p', { className: 'bad' }, e.message)); }
   };
   q.oninput = () => { clearTimeout(timer); timer = setTimeout(load, 300); }; leave.push(() => { clearTimeout(timer); turn = -1e9; });
-  box.append(head('People'), label, ...(ev.role === 'admin' ? [h('button', { onclick: () => editGuest(null, load) }, '+ Add a guest')] : []), list); load();
+  box.append(q, list); load(); return load;
 }
 
 function guest(p, reload) {
   const act = (fn, args = {}) => d.run(async () => { const o = await inEvent(fn, { p_attendee: p.id, ...args }); if (o?.result === 'invalid') throw new Error(o.message); if (fn === 'manual_checkin') beep(o.result === 'ok'); }, reload);
   const b = (label, onclick, cls = '') => h('button', { onclick, className: cls }, label); let sure = false;
-  const d = dialog(p.name, [h('p', {}, `${p.ticket_no} · ${p.category}`), h('p', {}, p.arrived_at ? 'Arrived at ' + time(p.arrived_at) : 'Not arrived yet'), isManager() && contact(p), h('div', { className: 'chips' },
+  const d = dialog(p.name, [h('p', {}, `${p.ticket_no}, ${commas(p.category)}`), h('p', {}, p.arrived_at ? 'Arrived at ' + time(p.arrived_at) : 'Not arrived yet'), isManager() && contact(p), h('div', { className: 'stack' },
     ev.role !== 'viewer' && !p.arrived_at && p.status !== 'void' && b('Check in now (no QR)', () => act('manual_checkin', { p_device: keep.get('device') })),
     ev.role === 'admin' && b('Change details or roles', () => { d.close(); editGuest(p, reload); }), isManager() && p.arrived_at && b('Undo check-in', () => act('undo_checkin')), isManager() && p.email && b('Send the ticket email again', () => act('resend_ticket')),
     isManager() && p.status === 'void' && b('Bring this ticket back', () => act('restore_ticket')), isManager() && p.status !== 'void' && b('Cancel this ticket', (e) => { if (sure) return act('void_ticket'); sure = true; e.target.textContent = 'Yes, cancel. Its QR stops working.'; }, 'danger'))].flat(), closeButton());
@@ -10736,7 +10769,7 @@ async function editGuest(p, reload) {
 function competitions(box) {
   let picked = ''; const err = h('p', { className: 'bad', role: 'alert' }), body = h('div'); box.append(err, body); let all = [];
   const draw = () => {
-    const now = all.find((c) => same(c.name, picked)) || all[0], group = (title, l) => l.length > 0 && [h('h2', {}, `${title} (${l.length})`), l.map((p) => h('button', { className: 'card', onclick: () => dialog(p.name, [h('p', {}, p.ticket_no + (p.arrived_at ? ' · arrived at ' + time(p.arrived_at) : ' · not arrived yet')), contact(p)].flat().filter(Boolean), closeButton()) }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, [p.ticket_no, p.phone].filter(Boolean).join(' · '))), arrivedPill(p)))].flat();
+    const now = all.find((c) => same(c.name, picked)) || all[0], group = (title, l) => l.length > 0 && [h('h2', {}, `${title} (${l.length})`), l.map((p) => h('button', { className: 'card', onclick: () => dialog(p.name, [h('p', {}, p.ticket_no + (p.arrived_at ? ' · arrived at ' + time(p.arrived_at) : ' · not arrived yet')), contact(p)].flat().filter(Boolean), closeButton()) }, stub(short(p.ticket_no)), h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, p.phone || '')), arrivedPill(p)))].flat();
     show(body, h('div', { className: 'chips' }, all.map((c) => h('button', { 'aria-pressed': String(c === now), onclick: () => { picked = c.name; draw(); } }, `${c.name} ${c.arrived}/${c.total}`)), ev.role === 'admin' && h('button', { onclick: add }, '+ Competition')),
       !now ? h('p', {}, 'No competitions yet.') : [h('p', { className: 'big' }, `${now.arrived} of ${now.total} arrived`), group('Not arrived', now.people.filter((p) => !p.arrived_at)), group('Arrived', now.people.filter((p) => p.arrived_at)),
         !now.total && h('p', {}, 'Nobody is in this competition yet.'), !now.total && ev.role === 'admin' && h('button', { className: 'danger', onclick: async () => { try { await inEvent('admin_competition', { p_name: now.name, p_remove: true }); go(); } catch (e) { err.textContent = 'Not done. ' + e.message; } } }, 'Remove ' + now.name)].flat());
@@ -10745,6 +10778,7 @@ function competitions(box) {
     try { const l = await inEvent('competition_list'); if (!on()) return; all = l; err.textContent = ''; draw(); }
     catch (e) { if (!on()) return; if (e instanceof Offline) err.textContent = 'No connection. This list may be old.'; else { all = []; show(body); err.textContent = e.message; } }
   });
+  return go;
   function add() { const [l, name] = input('Competition name', '', { maxLength: 40 }), d = dialog('Add a competition', [l], closeButton('Cancel'), h('button', { onclick: () => d.run(() => inEvent('admin_competition', { p_name: name.value }), () => { picked = name.value.trim(); go(); }) }, 'Add')); }
 }
 

@@ -403,6 +403,7 @@ begin
 end $$;
 
 -- Who has arrived for each competition, with contact details. Admins and managers see all, others only the competitions given to them.
+-- A team is a role that starts with "Team ", like "Team Falcon". shortcut: one team per person, add a team per competition if someone joins two.
 create or replace function public.competition_list(p_event uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare everyone boolean := has_role(p_event, array['manager']); mine text[];
@@ -415,7 +416,9 @@ begin
             union all select unnest(competitions) from attendees where event_id = p_event and status = 'active') u group by lower(x)) k
     cross join lateral (
       select count(*) total, count(c.attendee_id) arrived, coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'name', a.full_name,
-        'ticket_no', a.ticket_no, 'phone', a.phone, 'email', a.email, 'arrived_at', c.scanned_at) order by lower(a.full_name)), '[]'::jsonb) people
+        'ticket_no', a.ticket_no, 'phone', a.phone, 'email', a.email, 'arrived_at', c.scanned_at,
+        'team', coalesce((select t from unnest(a.roles) x, regexp_replace(x, '[\s' || chr(160) || ']+', ' ', 'g') t
+          where t ~* '^team .' and t !~* '^team (lead|leader|captain|member)$' limit 1), '')) order by lower(a.full_name)), '[]'::jsonb) people
       from attendees a left join checkins c on c.attendee_id = a.id
       where a.event_id = p_event and a.status = 'active' and exists (select 1 from unnest(a.competitions) y where lower(y) = lower(k.name))) g
     where everyone or lower(k.name) = any(mine)), '[]'::jsonb);

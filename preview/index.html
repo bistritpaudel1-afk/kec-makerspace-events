@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-1b5Thf4LlckWvdbprHUh1PptMx7Jzeyjr40EJ903fPk=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-SA9BEAwu9v20UWWzTfmK5jg/TaczLofZJVgcU7LwMEw='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-ju/uRknjqz0Y7EamVbSBKFiF7vuHWg/6QBmfBt1FtJg=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-SA9BEAwu9v20UWWzTfmK5jg/TaczLofZJVgcU7LwMEw='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -10781,12 +10781,20 @@ async function editGuest(p, reload) {
   closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(() => inEvent('admin_save_guest', { p_id: p?.id ?? null, p_name: name.value, p_email: email.value, p_phone: phone.value, p_category: cat.chosen()[0], p_roles: [...roles.chosen(), ...other.value.split(',')], p_competitions: comps.chosen(), p_rev: p?.rev ?? null }), reload) }, 'Save'));
 }
 
+/** People under headings: by team when there are teams, else by arrival. Whoever is missing comes first. */
+function groups(people) {
+  const missing = people.filter((p) => !p.arrived_at), here = people.filter((p) => p.arrived_at), teams = new Map();
+  if (!people.some((p) => p.team)) return [[`Not arrived (${missing.length})`, missing], [`Arrived (${here.length})`, here]];
+  for (const p of [...missing, ...here]) { const k = (p.team || '').toLowerCase(); teams.set(k, [...(teams.get(k) || []), p]); }
+  const alone = teams.get('') || []; teams.delete('');
+  return [...[...teams.values()].map((l) => [l[0].team, l]), ['No team', alone]].map(([name, l]) => [`${name}: ${l.filter((p) => p.arrived_at).length} of ${l.length} arrived`, l]);
+}
 function competitions(box) {
   let picked = ''; const err = h('p', { className: 'bad', role: 'alert' }), body = h('div'); box.append(err, body); let all = [];
   const draw = () => {
-    const now = all.find((c) => same(c.name, picked)) || all[0], group = (title, l) => l.length > 0 && [h('h2', {}, `${title} (${l.length})`), l.map((p) => h('button', { className: 'card', onclick: () => dialog(p.name, [h('p', {}, p.ticket_no + (p.arrived_at ? ' · arrived at ' + time(p.arrived_at) : ' · not arrived yet')), contact(p)].flat().filter(Boolean), closeButton()) }, stub(short(p.ticket_no)), h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, p.phone || '')), arrivedPill(p)))].flat();
+    const now = all.find((c) => same(c.name, picked)) || all[0], group = (title, l) => l.length > 0 && [h('h2', {}, title), l.map((p) => h('button', { className: 'card', onclick: () => dialog(p.name, [p.team && h('p', {}, p.team), h('p', {}, p.ticket_no + (p.arrived_at ? ' · arrived at ' + time(p.arrived_at) : ' · not arrived yet')), contact(p)].flat().filter(Boolean), closeButton()) }, stub(short(p.ticket_no)), h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, p.phone || '')), arrivedPill(p)))].flat();
     show(body, h('div', { className: 'chips' }, all.map((c) => h('button', { 'aria-pressed': String(c === now), onclick: () => { picked = c.name; draw(); } }, `${c.name} ${c.arrived}/${c.total}`)), ev.role === 'admin' && h('button', { onclick: add }, '+ Competition')),
-      !now ? h('p', {}, 'No competitions yet.') : [h('p', { className: 'big' }, `${now.arrived} of ${now.total} arrived`), group('Not arrived', now.people.filter((p) => !p.arrived_at)), group('Arrived', now.people.filter((p) => p.arrived_at)),
+      !now ? h('p', {}, 'No competitions yet.') : [h('p', { className: 'big' }, `${now.arrived} of ${now.total} arrived`), ...groups(now.people).map(([title, l]) => group(title, l)),
         !now.total && h('p', {}, 'Nobody is in this competition yet.'), !now.total && ev.role === 'admin' && h('button', { className: 'danger', onclick: async () => { try { await inEvent('admin_competition', { p_name: now.name, p_remove: true }); go(); } catch (e) { err.textContent = 'Not done. ' + e.message; } } }, 'Remove ' + now.name)].flat());
   };
   const go = every(15000, async (on) => {

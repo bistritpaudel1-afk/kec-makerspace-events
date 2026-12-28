@@ -39,10 +39,12 @@ export async function makeDemo(PGlite, pgcrypto, read) {
   await rpc(null, 'mailer_import', { p_secret: secret, p_event_slug: 'makers-mela-2027', p_rows: guests.map(([n, c, roles = [], competitions = []], i) => ({ roles, competitions, phone: '980000000' + i, ext_key: n, full_name: n, email: n.replace(' ', '.') + '@x.test', category: c })) });
   const type = (p_kind, p_code, p_name, p_price, p_vendor_name, p_color) => rpc(id.admin, 'add_coupon_type', { p_event: ev, p_kind, p_code, p_name, p_price, p_vendor_name, p_color });
   await type('item', 'VM', 'Veg Momo', 150, 'Momo Stall', '#0f7f7a');
+  await type('item', 'CM', 'Chicken Momo', 200, 'Momo Stall', '#e3403a'); await type('item', 'BR', 'Brownie', 80, 'Bakery Stall', '#c8860a');
+  for (const p_code of ['VM', 'CM', 'BR']) await rpc(id.mgr, 'create_coupons', { p_event: ev, p_code, p_count: 20 });
   for (const [p_kind, p_count] of [['P1000', 5], ['P500', 10], ['P200', 20], ['X100', 12], ['C300', 4]]) await rpc(id.mgr, 'create_packs', { p_event: ev, p_kind, p_count });
   await rpc(id.mgr, 'tour_make', { p_event: ev, p_first: '11:00', p_last: '15:45', p_break_from: '13:00', p_break_to: '13:30', p_minutes: 15, p_capacity: 10, p_walk_ups: 2, p_guides: [id.guide2, id.guide3] });
   // Known codes, so one printed sheet of samples works on every device. Real codes are random.
-  await db.exec("update attendees set token = 'demo-' || ticket_no; update coupons set token = 'demo-' || label, code = 'TEST' where pack_id is not null; update coupon_packs set token = 'demo-' || label, code = 'TEST'");
+  await db.exec("update attendees set token = 'demo-' || ticket_no; update coupons set token = 'demo-' || label, code = 'TEST' where code is not null; update coupon_packs set token = 'demo-' || label, code = 'TEST'");
 
   /** Answers like Supabase: {code, body}. */
   async function handle(path, b, token) {

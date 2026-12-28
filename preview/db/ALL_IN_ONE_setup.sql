@@ -424,6 +424,18 @@ begin
     where everyone or lower(k.name) = any(mine)), '[]'::jsonb);
 end $$;
 
+-- Phone numbers of the people helping, for the people helping. Not for food stalls. Guests, judges and competitors without a helping role are never listed.
+create or replace function public.phone_directory(p_event uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not has_role(p_event, array['manager','desk','counter','viewer','lead','guide','tour_lead']) then raise exception 'not allowed'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('name', a.full_name, 'roles', to_jsonb(k.roles), 'phone', a.phone) order by lower(a.full_name))
+    from attendees a cross join lateral (
+      select array_agg(t order by n) filter (where t !~* '^team ') roles, bool_or(lower(t) in ('admin','lead','moderator','guide','organizer','volunteer')) helps
+      from unnest(a.roles) with ordinality u(x, n), regexp_replace(x, '[\s' || chr(160) || ']+', ' ', 'g') t) k
+    where a.event_id = p_event and a.status = 'active' and k.helps), '[]'::jsonb);
+end $$;
+
 create or replace function public.event_stats(p_event uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
@@ -524,20 +536,22 @@ begin
   for r in select * from jsonb_array_elements(p_rows) loop
     if coalesce(trim(r->>'full_name'),'') = '' or coalesce(trim(r->>'ext_key'),'') = '' then skipped := skipped + 1; continue; end if;
     if exists(select 1 from attendees where event_id = ev and ext_key = lower(trim(r->>'ext_key'))) then
-      -- Already has a ticket: same QR, but the roles and competitions follow the sheet. An evening-only guest who now has a day category gets it.
-      update attendees a set roles = new.roles, competitions = new.competitions, category = new.category
+      -- Already has a ticket: same QR, but the phone, roles and competitions follow the sheet. An evening-only guest who now has a day category gets it.
+      update attendees a set roles = new.roles, competitions = new.competitions, category = new.category, phone = new.phone
       from (select o.id, case when r ? 'roles' then _json_list(r->'roles') else o.roles end roles,
               case when r ? 'competitions' then _json_list(r->'competitions') else o.competitions end competitions,
-              case when o.category = evening and trim(coalesce(r->>'category','')) <> '' then trim(r->>'category') else o.category end category
+              case when o.category = evening and trim(coalesce(r->>'category','')) <> '' then trim(r->>'category') else o.category end category,
+              case when r ? 'phone' then trim(coalesce(r->>'phone','')) else o.phone end phone
             from attendees o where o.event_id = ev and o.ext_key = lower(trim(r->>'ext_key'))) new
-      where a.id = new.id and not a.edited and (a.roles, a.competitions, a.category) is distinct from (new.roles, new.competitions, new.category);
+      where a.id = new.id and not a.edited and (a.roles, a.competitions, a.category, a.phone) is distinct from (new.roles, new.competitions, new.category, new.phone);
       get diagnostics n = row_count;
       updated := updated + n; skipped := skipped + 1 - n; continue;
     end if;
     nxt := nxt + 1;
-    -- Same email, or same name and phone, as an earlier guest: maybe a corrected row, so staff should look.
+    -- Same email, or same name and phone, or same name and both without email, as an earlier guest: maybe a corrected row, so staff should look.
     if exists(select 1 from attendees o where o.event_id = ev and o.status = 'active' and ((o.email <> '' and o.email = lower(trim(r->>'email')))
-        or (o.phone <> '' and o.phone = trim(r->>'phone') and lower(o.full_name) = lower(trim(r->>'full_name'))))) then
+        or (o.phone <> '' and o.phone = trim(r->>'phone') and lower(o.full_name) = lower(trim(r->>'full_name')))
+        or (o.email = '' and trim(coalesce(r->>'email','')) = '' and lower(o.full_name) = lower(trim(r->>'full_name'))))) then
       chk := chk || (pref || '-' || lpad(nxt::text, 4, '0'));
     end if;
     perform _new_guest(ev, r->>'full_name', r->>'email', r->>'phone', r->>'category', r->>'ext_key', _json_list(r->'roles'), _json_list(r->'competitions'));

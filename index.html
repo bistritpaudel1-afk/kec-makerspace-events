@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-YAKr89ZVCjuV+5puXzDEwhqFMIFYnINYmEz68EdW2TI='; style-src 'sha256-viRbaVIfyFhUHCXaV1iWUrEobTdJkD3kFi/Xqww1nRs='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-lc9KdJMCIKGEiDJPeE2uhwrer1AWi2B4XvU1pH1v4u0='; style-src 'sha256-S7Xfad0dS1qfTMXB5fzLjO0yUEE0qGnbWpzzw6VbV4Q='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -62,7 +62,7 @@ nav button { flex: 1; min-width: 0; border: 0; background: none; padding: 2px 0;
 #result.ok { background: #1e7e38; } #result.warn { background: var(--amber); color: var(--ink); } #result strong { font-size: 40px; line-height: 1.1; margin-bottom: 14px; } #result small { margin-top: 28px; font-size: 16px; }
 dialog { border: 0; border-radius: 22px; padding: 0; width: min(94vw, 520px); max-height: 88dvh; color: inherit; } dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: #0009; }
 dialog > div { padding: 18px 20px; } dialog .body { overflow-y: auto; padding-top: 0; padding-bottom: 4px; } dialog h2 { margin: 0; } dialog .body h2 { margin-top: 18px; } dialog .foot button.main { width: auto; } dialog .foot { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-a.call { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border-radius: 14px; background: var(--hue); color: #fff; font-weight: 700; text-decoration: none; margin-top: 6px; }
+a.call { flex: none; display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border-radius: 14px; background: var(--hue); color: #fff; font-weight: 700; text-decoration: none; margin-top: 6px; }
 .col { display: flex; flex-direction: column; } .sum { padding: 8px 2px; border-bottom: 1px solid var(--seg); } .card.wrap { flex-wrap: wrap; } .card.wrap .grow { min-width: 130px; }
 #paper { display: none; }
 @media print { #app, dialog, #result { display: none !important; } html, body { height: auto; background: #fff; } #paper { display: block; } #paper section { break-inside: avoid; padding: 6mm 10mm; } #paper h1 { color: #000; } #paper table { width: 100%; border-collapse: collapse; } #paper th, #paper td { border: 1px solid #000; padding: 1.6mm 3mm; text-align: left; height: 8.6mm; } #paper td:first-child { width: 10mm; } #paper td:nth-child(3) { width: 40mm; } #paper td:last-child { width: 20mm; } }
@@ -10187,7 +10187,7 @@ function h(tag, props = {}, ...kids) {
 }
 /** The small drawings in the bottom bar. */
 const ICONS = { scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16', people: 'M12.5 8a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.700a3.500 3.500 0 0 1 0 6.600M18 14.500c2.300.8 3.500 2.700 3.500 5.500', tours: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3.500 2',
-  coupons: 'M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6zM14 6v2M14 11v2M14 16v2', dash: 'M5 20v-6M12 20V4M19 20v-10', team: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0M6 16c0-1.500 1.300-2.500 3-2.500s3 1 3 2.500M15 10h3M15 14h3', more: 'M4 7h16M4 12h16M4 17h16',
+  coupons: 'M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6zM14 6v2M14 11v2M14 16v2', dash: 'M5 20v-6M12 20V4M19 20v-10', phones: 'M6 3h3l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3', team: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0M6 16c0-1.500 1.300-2.500 3-2.500s3 1 3 2.500M15 10h3M15 14h3', more: 'M4 7h16M4 12h16M4 17h16',
   swap: 'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4', count: 'M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M12 6h8M12 12h8M12 18h8', comp: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.500 3.300 5M17 6h3c0 3-1 4.500-3.300 5M12 14v4M8 20h8' };
 ICONS.sell = ICONS.accept = ICONS.coupons;
 function icon(k) { const at = 'http://www.w3.org/2000/svg', s = document.createElementNS(at, 'svg'), p = document.createElementNS(at, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[k]); s.append(p); return s; }
@@ -10332,7 +10332,10 @@ function choices(options, start, single = false) {
     onclick: () => { picked = single ? [o] : has(o) ? picked.filter((x) => !same(x, o)) : [...picked, o]; draw(); } }, o)));
   draw(); box.chosen = () => picked; return box;
 }
-const contact = (p) => [h('p', {}, h('b', {}, p.phone || 'No phone number')), h('p', {}, p.email || 'No email'), p.phone && h('a', { className: 'call', href: 'tel:' + p.phone.replace(/[^\d+]/g, '') }, 'Call')];
+/** The first number in the text: a Nepali mobile number if there is one, else anything that looks like a phone number. */
+const dial = (t) => { const s = (t || '').replace(/[\s.\u2010-\u2015]+/g, ' '); return (s.match(/(?:\+?977[ ()-]*)?9\d(?:[ -]?\d){8}(?!\d)/) || s.match(/\+?\d[\d ()-]{5,}/) || [''])[0].replace(/[^\d+]/g, ''); };
+const callLink = (p) => { const n = dial(p.phone); return n && h('a', { className: 'call', href: 'tel:' + n, 'aria-label': 'Call ' + p.name }, 'Call'); };
+const contact = (p) => [h('p', {}, h('b', {}, p.phone || 'No phone number')), h('p', {}, p.email || 'No email'), callLink(p)];
 const arrivedPill = (p) => (p.status === 'void' ? h('span', { className: 'pill no' }, 'Cancelled') : p.arrived_at ? h('span', { className: 'pill in' }, 'In ' + time(p.arrived_at)) : h('span', { className: 'pill' }, 'Not yet'));
 
 // ---------- Screens ----------
@@ -10342,11 +10345,11 @@ const ROLES = { manager: 'Event Manager', desk: 'Registration Desk', counter: 'C
 const roleName = (r) => (r === 'admin' ? 'Admin' : ROLES[r] || r);
 const isManager = () => ev.role === 'admin' || ev.role === 'manager';
 const leads = () => (ev.competitions || []).length > 0;
-const NAMES = { scan: 'Entry', people: 'People', dash: 'Live', sell: 'Sell', swap: 'Refund', count: 'Count', tours: 'Tours', accept: 'Accept', coupons: 'Coupons', team: 'Team', comp: 'Competition', more: 'More' };
+const NAMES = { scan: 'Entry', people: 'People', dash: 'Live', sell: 'Sell', swap: 'Refund', count: 'Count', tours: 'Tours', accept: 'Accept', coupons: 'Coupons', team: 'Team', comp: 'Competition', phones: 'Phone directory', more: 'More' };
 function tabs() {
-  const c = leads() ? ['comp'] : [];
-  return { admin: ['scan', 'people', 'tours', 'coupons', 'dash', 'team', 'more'], manager: ['scan', 'people', 'tours', 'coupons', 'dash', 'more'], desk: ['scan', 'people', 'tours', 'dash', 'more'],
+  const c = leads() ? ['comp'] : [], t = { admin: ['scan', 'people', 'tours', 'coupons', 'dash', 'team', 'more'], manager: ['scan', 'people', 'tours', 'coupons', 'dash', 'more'], desk: ['scan', 'people', 'tours', 'dash', 'more'],
     counter: ['sell', 'swap', 'count', ...c, 'more'], guide: ['tours', ...c, 'more'], tour_lead: ['tours', ...c, 'more'], vendor: ['accept', ...c, 'more'], lead: ['comp', 'more'] }[ev.role] || ['dash', ...c, 'more'];
+  return ev.role === 'vendor' ? t : [...t.slice(0, -1), 'phones', 'more'];
 }
 const head = (title, sub, act) => h('header', {}, h('div', {}, h('h1', {}, title), h('div', { className: 'soft' }, sub || '')), act);
 const seg = (names, now, pick) => names.map((x) => h('button', { type: 'button', 'aria-pressed': String(x === now), onclick: (e) => { const bar = e.target.closest('.seg'); pick(x); bar.querySelector('[aria-pressed=true]')?.focus(); } }, x));
@@ -10359,14 +10362,26 @@ function every(ms, work) {
   let on = true, timer; const go = async () => { clearTimeout(timer); if (!on) return; if (!document.hidden) await work(() => on); if (on) { clearTimeout(timer); timer = setTimeout(go, ms); } };
   leave.push(() => { on = false; clearTimeout(timer); }); go(); return go;
 }
-/** At most five in the bottom bar. With more, Live and Team are inside More. */
-const inMore = () => (tabs().length > 5 ? tabs().filter((k) => k === 'dash' || k === 'team') : []);
+/** At most five in the bottom bar. With more, Live and Team are inside More. The phone directory always is. */
+const inMore = () => { const full = tabs().length > 6; return tabs().filter((k) => k === 'phones' || (full && (k === 'dash' || k === 'team'))); };
 function open(t) {
   if (busy) return;
   tab = tabs().includes(t) ? t : tabs()[0]; clear(); nav.hidden = false;
   const hidden = inMore(), lit = hidden.includes(tab) ? 'more' : tab;
   show(nav, tabs().filter((k) => !hidden.includes(k)).map((k) => h('button', { onclick: () => open(k), ...(k === lit ? { 'aria-current': 'page' } : {}) }, h('span', {}, icon(k)), NAMES[k])));
   SCREENS[tab]();
+}
+
+/** The phone directory stays here while the page is open, so it still works without internet. It is never saved on the phone. */
+let book = {};
+/** Helpers under their work areas, leads first. Someone with two areas is in both. */
+function byArea(people) {
+  const JOBS = ['admin', 'lead', 'moderator', 'guide', 'organizer', 'volunteer'], rank = (r) => JOBS.indexOf(r.toLowerCase()), areas = new Map();
+  for (const p of people) {
+    const jobs = p.roles.filter((r) => rank(r) >= 0), at = p.roles.filter((r) => rank(r) < 0), first = Math.min(...jobs.map(rank));
+    for (const area of at.length ? at : ['No area given']) { const k = area.toLowerCase(); if (!areas.has(k)) areas.set(k, [area, []]); areas.get(k)[1].push({ ...p, jobs, first }); }
+  }
+  return [...areas.values()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([area, l]) => [area, l.sort((a, b) => a.first - b.first)]);
 }
 
 const SCREENS = {
@@ -10457,9 +10472,26 @@ const SCREENS = {
       h('span', { className: 'pill' + (p.active ? '' : ' no') }, !p.active ? 'Disabled' : p.is_admin ? 'Admin' : p.role ? roleName(p.role) : 'No access')))); } catch (e) { show(box, h('p', { className: 'bad' }, e.message)); } };
     load();
   },
+  phones() {
+    const q = h('input', { type: 'search', className: 'find', autocomplete: 'off', placeholder: 'Name or area', 'aria-label': 'Search by name or area' }), err = h('p', { className: 'bad', role: 'alert' }), note = h('p', { role: 'status' }), list = h('div'), mine = me.user_id + ev.id;
+    view.append(head('Phone directory', 'People helping at the event'), q, err, note, list);
+    const draw = () => {
+      if (book.of !== mine) return;
+      const want = q.value.trim().toLowerCase(), groups = byArea(book.people).map(([area, l]) => [area, l.filter((p) => [area, p.name, ...p.jobs].join(' ').toLowerCase().includes(want))]).filter(([, l]) => l.length);
+      note.textContent = groups.length ? '' : want ? 'Nobody found.' : 'Nobody is listed yet. People appear here after they get a ticket with a status like Volunteer.';
+      show(list, groups.map(([area, l]) => [h('h2', {}, area), l.map((p) => h('div', { className: 'card' }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, p.jobs.join(', ')), h('span', { className: 'soft' }, p.phone || 'No phone number')), callLink(p)))]).flat(2));
+    };
+    const load = async () => {
+      const here = screen_; err.replaceChildren(); if (book.of !== mine) note.textContent = 'Loading...';
+      try { const people = await inEvent('phone_directory'); if (here !== screen_) return; book = { of: mine, people }; }
+      catch (e) { if (here !== screen_) return; note.textContent = ''; if (!(e instanceof Offline)) { book = {}; list.replaceChildren(); } err.append(e instanceof Offline ? (book.of === mine ? 'No connection. This list may be old. ' : 'No connection. ') : e.message + ' ', h('button', { onclick: load }, 'Try again')); }
+      draw();
+    };
+    q.oninput = draw; draw(); load();
+  },
   more() {
     const box = h('div'), [dl] = input("This phone's name (shown on scans)", keep.get('device'), { oninput: (e) => keep.set('device', e.target.value.slice(0, 40)) });
-    view.append(head('More', ev.name), ...inMore().map((k) => h('button', { className: 'card', onclick: () => open(k) }, icon(k), h('div', { className: 'grow' }, h('b', {}, NAMES[k]), h('span', { className: 'soft' }, k === 'dash' ? 'How many people have arrived' : 'Give people their jobs')))),
+    view.append(head('More', ev.name), ...inMore().map((k) => h('button', { className: 'card', onclick: () => open(k) }, icon(k), h('div', { className: 'grow' }, h('b', {}, NAMES[k]), h('span', { className: 'soft' }, { dash: 'How many people have arrived', team: 'Give people their jobs', phones: 'Call someone on the team' }[k])))),
       h('p', {}, h('b', {}, [roleName(ev.role), ev.label].filter(Boolean).join(', ')), h('br'), me.email), dl, h('div', { className: 'row' }, me.events.length > 1 && h('button', { onclick: pickEvent }, 'Switch event'), h('button', { onclick: () => {
       if (!unsent()) return signOut(); const a = Object.keys(scans.waiting()).length, b = packSales.mine().length;
       dialog('Not everything is sent yet', [a > 0 && h('p', {}, `Entry scans waiting: ${a}. If you sign out now, they wait until a Registration Desk person signs in on this phone.`), b > 0 && h('p', {}, `Coupon sales waiting: ${b}. If you sign out now, they wait until you sign in on this phone again with the Coupon Counter job.`)].filter(Boolean), h('button', { className: 'danger', onclick: () => signOut() }, 'Sign out anyway'), closeButton('Stay signed in'));
@@ -10757,12 +10789,12 @@ function guest(p, reload) {
     isManager() && p.status === 'void' && b('Bring this ticket back', () => act('restore_ticket')), isManager() && p.status !== 'void' && b('Cancel this ticket', (e) => { if (sure) return act('void_ticket'); sure = true; e.target.textContent = 'Yes, cancel. Its QR stops working.'; }, 'danger'))].flat(), closeButton());
 }
 
-const CATEGORIES = ['KEC Student', 'KEC Staff', 'KEC Alumni', 'Guest', 'University Student', 'Plus Two Student', 'School Student', 'Teacher', 'Professional', 'Jam Session']; // the same labels the sheet import makes
+const CATEGORIES = ['Event Team', 'KEC Student', 'KEC Staff', 'KEC Alumni', 'Guest', 'University Student', 'Plus Two Student', 'School Student', 'Teacher', 'Professional', 'Jam Session']; // the same labels the sheet import makes
 const competitionNames = async () => (await inEvent('competition_list')).map((c) => c.name);
 async function editGuest(p, reload) {
   const here = screen_; let known; try { known = await competitionNames(); if (here !== screen_) return; } catch (e) { if (here !== screen_) return; return dialog('Not opened', [h('p', {}, e.message)], closeButton()); }
   const [nl, name] = input('Full name (English letters)', p?.name), [pl, phone] = input('Phone', p?.phone, { type: 'tel' }), [el, email] = input('Email', p?.email, { type: 'email' }), [ol, other] = input('Another role', '');
-  const cat = choices(CATEGORIES, [p?.base_category || 'KEC Student'], true), roles = choices(['Volunteer', 'Stall', 'Judge', 'Organizer'], p?.roles || []), comps = choices(known, p?.competitions || []);
+  const cat = choices(CATEGORIES, [p?.base_category || 'KEC Student'], true), roles = choices(['Volunteer', 'Lead', 'Moderator', 'Guide', 'Admin', 'Stall', 'Judge', 'Organizer'], p?.roles || []), comps = choices(known, p?.competitions || []);
   const d = dialog(p ? 'Change ' + p.ticket_no : 'Add a guest', [nl, pl, el, h('h2', {}, 'Category'), cat, h('h2', {}, 'Roles'), roles, ol, h('h2', {}, 'Competitions'), comps, !known.length && h('p', { className: 'soft' }, 'None yet. Add them in People, under Competitions.'),
     h('p', { className: 'soft' }, p ? 'The QR stays the same. To send the new ticket picture, use "Send the ticket email again".' : 'With an email address, the ticket goes out with the next sending from the sheet.')].filter(Boolean),
   closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(() => inEvent('admin_save_guest', { p_id: p?.id ?? null, p_name: name.value, p_email: email.value, p_phone: phone.value, p_category: cat.chosen()[0], p_roles: [...roles.chosen(), ...other.value.split(',')], p_competitions: comps.chosen(), p_rev: p?.rev ?? null }), reload) }, 'Save'));

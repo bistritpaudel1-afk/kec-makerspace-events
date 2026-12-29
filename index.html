@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-lc9KdJMCIKGEiDJPeE2uhwrer1AWi2B4XvU1pH1v4u0='; style-src 'sha256-S7Xfad0dS1qfTMXB5fzLjO0yUEE0qGnbWpzzw6VbV4Q='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-xoP/NEsXwliiaV0UNmVbjJRcmmpQh5PebXZliSLm/64='; style-src 'sha256-S7Xfad0dS1qfTMXB5fzLjO0yUEE0qGnbWpzzw6VbV4Q='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -10325,12 +10325,12 @@ function dialog(title, body, ...buttons) {
 const closeButton = (label = 'Close') => h('button', { onclick: (e) => e.target.closest('dialog').close() }, label);
 const input = (label, value, props = {}) => { const i = h('input', { value: value || '', autocomplete: 'off', ...props }); return [h('label', {}, label, i), i]; };
 /** Buttons to choose from. chosen() gives the picked ones. Anything already chosen stays in the list. */
-function choices(options, start, single = false) {
+function choices(options, start, single = false, changed = () => {}) {
   let picked = [...start]; const box = h('div', { className: 'chips' });
   const has = (o) => picked.some((x) => same(x, o));
   const draw = () => show(box, [...options, ...start.filter((s) => !options.some((o) => same(o, s)))].filter(Boolean).map((o) => h('button', { type: 'button', 'aria-pressed': String(has(o)),
-    onclick: () => { picked = single ? [o] : has(o) ? picked.filter((x) => !same(x, o)) : [...picked, o]; draw(); } }, o)));
-  draw(); box.chosen = () => picked; return box;
+    onclick: () => { picked = single ? [o] : has(o) ? picked.filter((x) => !same(x, o)) : [...picked, o]; draw(); changed(); } }, o)));
+  draw(); box.set = (l) => { picked = l; draw(); }; box.chosen = () => picked; return box;
 }
 /** The first number in the text: a Nepali mobile number if there is one, else anything that looks like a phone number. */
 const dial = (t) => { const s = (t || '').replace(/[\s.\u2010-\u2015]+/g, ' '); return (s.match(/(?:\+?977[ ()-]*)?9\d(?:[ -]?\d){8}(?!\d)/) || s.match(/\+?\d[\d ()-]{5,}/) || [''])[0].replace(/[^\d+]/g, ''); };
@@ -10376,12 +10376,28 @@ function open(t) {
 let book = {};
 /** Helpers under their work areas, leads first. Someone with two areas is in both. */
 function byArea(people) {
-  const JOBS = ['admin', 'lead', 'moderator', 'guide', 'organizer', 'volunteer'], rank = (r) => JOBS.indexOf(r.toLowerCase()), areas = new Map();
+  const rank = (r) => STATUS.indexOf(r.toLowerCase()), areas = new Map();
   for (const p of people) {
     const jobs = p.roles.filter((r) => rank(r) >= 0), at = p.roles.filter((r) => rank(r) < 0), first = Math.min(...jobs.map(rank));
     for (const area of at.length ? at : ['No area given']) { const k = area.toLowerCase(); if (!areas.has(k)) areas.set(k, [area, []]); areas.get(k)[1].push({ ...p, jobs, first }); }
   }
   return [...areas.values()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([area, l]) => [area, l.sort((a, b) => a.first - b.first)]);
+}
+
+const STATUS = ['admin', 'lead', 'moderator', 'guide', 'organizer', 'volunteer'];
+const areasOf = (guest) => (guest?.roles || []).filter((r) => !STATUS.includes(r.toLowerCase()) && !/^team /i.test(r));
+/** Accounts and the volunteer list together, matched by email. Someone on the list without an account has no user_id. */
+function teamOf(users, listed) {
+  const left = new Map(listed.map((g) => [g.id, g]));
+  const signedUp = users.map((u) => { const guest = [...left.values()].find((g) => g.email && same(g.email, u.email)); if (guest) left.delete(guest.id); return { ...u, guest, name: guest?.name || u.full_name || u.email }; });
+  return [...signedUp, ...[...left.values()].map((guest) => ({ guest, name: guest.name }))];
+}
+/** The job that fits someone's place on the list. Only a suggestion: an admin saves it after checking who it is. Admin is never suggested. */
+function suggestJob(guest, areas, competitions) {
+  const is = (r) => (guest?.roles || []).some((x) => same(x, r)), at = (re) => areas.some((a) => re.test(a)), comps = competitions.filter((c) => areas.some((a) => same(a, c)));
+  if (!guest || is('admin')) return ['', []];
+  if (comps.length && (is('lead') || is('moderator'))) return ['lead', comps];
+  return [at(/^registration/i) ? 'desk' : at(/^coupon/i) ? 'counter' : at(/tour/i) && is('guide') ? 'guide' : 'viewer', []];
 }
 
 const SCREENS = {
@@ -10467,10 +10483,20 @@ const SCREENS = {
     const pick = (k) => { if (busy) return; show(bar, seg(Object.keys(parts), k, pick)); leave.forEach((f) => f()); leave = []; body.replaceChildren(); parts[k](body); body.querySelector('header').after(bar); }; pick('Overview');
   },
   team() {
-    const box = h('div'); view.append(head('Team', 'People sign up first, then you give them a job'), box);
-    const load = async () => { try { const u = await inEvent('admin_users'); show(box, u.map((p) => h('button', { className: 'card', onclick: () => member(p, load) }, h('div', { className: 'grow' }, h('b', {}, p.full_name || p.email), h('span', { className: 'soft' }, p.email), h('span', { className: 'soft' }, [p.label, p.vendor, ...(p.competitions || [])].filter(Boolean).join(', '))),
-      h('span', { className: 'pill' + (p.active ? '' : ' no') }, !p.active ? 'Disabled' : p.is_admin ? 'Admin' : p.role ? roleName(p.role) : 'No access')))); } catch (e) { show(box, h('p', { className: 'bad' }, e.message)); } };
-    load();
+    const box = h('div'), err = h('p', { className: 'bad', role: 'alert' }); view.append(head('Team', 'Who has signed up, and their jobs'), err, box);
+    const go = every(15000, async (on) => {
+      try { const [users, listed] = await Promise.all([inEvent('admin_users'), inEvent('team_list')]); if (!on()) return; err.textContent = ''; draw(users, listed); }
+      catch (e) { if (on()) err.textContent = e instanceof Offline ? 'No connection. This list may be old.' : e.message; }
+    });
+    const draw = (users, listed) => {
+      const people = teamOf(users, listed), areas = [...new Set(listed.flatMap(areasOf))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), waiting = people.filter((p) => p.user_id && p.active && !p.is_admin && !p.role);
+      const row = (p) => h('button', { className: 'card', onclick: () => member(p, areas, go) }, h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, p.guest ? p.guest.roles.filter((r) => !/^team /i.test(r)).join(', ') : 'Not on the volunteer list'),
+        [p.label !== areasOf(p.guest).join(', ') && p.label, p.vendor, ...(p.competitions || [])].filter(Boolean).map((x) => h('span', { className: 'soft' }, x))), h('span', { className: 'pill' + (!p.user_id ? '' : !p.active ? ' no' : p.is_admin || p.role ? ' in' : ' go') }, !p.user_id ? 'Not signed up' : !p.active ? 'Disabled' : p.is_admin ? 'Admin' : p.role ? roleName(p.role) : 'Give a job'));
+      const group = (title, l) => l.length > 0 && [h('h2', {}, title), l.map(row)];
+      show(box, h('p', {}, `${listed.length - people.filter((p) => !p.user_id).length} of ${listed.length} on the volunteer list have signed up.`), [group(`Waiting for a job (${waiting.length})`, waiting),
+        ...byArea(people.filter((p) => p.guest && !waiting.includes(p)).map((p) => ({ ...p, roles: p.guest.roles.filter((r) => !/^team /i.test(r)) }))).map(([area, l]) => group(area, l)),
+        group('Not on the volunteer list', people.filter((p) => !p.guest && !waiting.includes(p)))].flat(2));
+    };
   },
   phones() {
     const q = h('input', { type: 'search', className: 'find', autocomplete: 'off', placeholder: 'Name or area', 'aria-label': 'Search by name or area' }), err = h('p', { className: 'bad', role: 'alert' }), note = h('p', { role: 'status' }), list = h('div'), mine = me.user_id + ev.id;
@@ -10491,7 +10517,7 @@ const SCREENS = {
   },
   more() {
     const box = h('div'), [dl] = input("This phone's name (shown on scans)", keep.get('device'), { oninput: (e) => keep.set('device', e.target.value.slice(0, 40)) });
-    view.append(head('More', ev.name), ...inMore().map((k) => h('button', { className: 'card', onclick: () => open(k) }, icon(k), h('div', { className: 'grow' }, h('b', {}, NAMES[k]), h('span', { className: 'soft' }, { dash: 'How many people have arrived', team: 'Give people their jobs', phones: 'Call someone on the team' }[k])))),
+    view.append(head('More', ev.name), ...inMore().map((k) => h('button', { className: 'card', onclick: () => open(k) }, icon(k), h('div', { className: 'grow' }, h('b', {}, NAMES[k]), h('span', { className: 'soft' }, { dash: 'How many people have arrived', team: 'Who signed up, and their jobs', phones: 'Call someone on the team' }[k])))),
       h('p', {}, h('b', {}, [roleName(ev.role), ev.label].filter(Boolean).join(', ')), h('br'), me.email), dl, h('div', { className: 'row' }, me.events.length > 1 && h('button', { onclick: pickEvent }, 'Switch event'), h('button', { onclick: () => {
       if (!unsent()) return signOut(); const a = Object.keys(scans.waiting()).length, b = packSales.mine().length;
       dialog('Not everything is sent yet', [a > 0 && h('p', {}, `Entry scans waiting: ${a}. If you sign out now, they wait until a Registration Desk person signs in on this phone.`), b > 0 && h('p', {}, `Coupon sales waiting: ${b}. If you sign out now, they wait until you sign in on this phone again with the Coupon Counter job.`)].filter(Boolean), h('button', { className: 'danger', onclick: () => signOut() }, 'Sign out anyway'), closeButton('Stay signed in'));
@@ -10642,7 +10668,7 @@ function countStalls(box) {
     show(trays, v.trays.map((t) => lineCard('Tray ' + t.box, `Rs 10 × ${t.n10}, Rs 20 × ${t.n20} = ${rs(t.n10 * 10 + t.n20 * 20)}`, !v.paid && h('button', { onclick: () => tray(t) }, 'Change'))), !v.paid && h('button', { onclick: () => tray() }, v.trays.length ? '+ Another tray' : 'Enter the tray count'));
     if (!isManager()) return;
     const row = (a, b, strong) => h('div', { className: 'row sum' }, h('span', { className: 'grow' }, a), h(strong ? 'b' : 'span', {}, b));
-    show(money, h('h2', {}, 'Payment'), ...v.foods.map((f) => row(f.name, '× ' + f.n)), row('Coupons counted', rs(v.scanned)), v.money && row('In the trays', rs(v.tray)), v.copies > 0 && row('Copies approved', rs(v.copies)), v.change > 0 && row('Change we gave them', '− ' + rs(v.change)), row('Sales', rs(v.gross), true), row(`Makerspace share ${Number(v.share_percent)}%`, '− ' + rs(v.makerspace_share)), row('Pay the stall', rs(v.payout), true), !v.paid && v.paid_amount != null && row('Already paid before', '− ' + rs(v.paid_amount)), !v.paid && v.paid_amount != null && row(v.payout < v.paid_amount ? 'Collect from the stall now' : 'Pay now', rs(Math.abs(v.payout - v.paid_amount)), true),
+    show(money, h('h2', {}, 'Payment'), ...v.foods.map((f) => row(f.name, '× ' + f.n)), row('Coupons counted', rs(v.scanned)), (v.money || v.tray > 0) && row('In the trays', rs(v.tray)), v.copies > 0 && row('Copies approved', rs(v.copies)), v.change > 0 && row('Change we gave them', '− ' + rs(v.change)), row('Sales', rs(v.gross), true), row(`Makerspace share ${Number(v.share_percent)}%`, '− ' + rs(v.makerspace_share)), row('Pay the stall', rs(v.payout), true), !v.paid && v.paid_amount != null && row('Already paid before', '− ' + rs(v.paid_amount)), !v.paid && v.paid_amount != null && row(v.payout < v.paid_amount ? 'Collect from the stall now' : 'Pay now', rs(Math.abs(v.payout - v.paid_amount)), true),
       ...v.copy_list.map((c) => lineCard('Copy approved: ' + rs(c.amount), c.note, !v.paid && h('button', { 'aria-label': 'Take back: ' + c.note, onclick: async (e) => { e.target.disabled = true; try { await inEvent('stall_copy', { p_vendor: v.id, p_id: c.id, p_amount: 0, p_note: c.note }); } catch (x) { err.textContent = x.message; } soon(); } }, '✕'))),
       v.tray_missing && h('p', { className: 'bad' }, 'Enter the tray count before paying. This stall was given change.'),
       v.paid ? [h('p', { className: 'big' }, `Paid ${rs(v.paid_amount)}`), h('button', { className: 'danger', onclick: () => pay(v, true) }, 'Open again to correct')] : [h('div', { className: 'chips' }, h('button', { onclick: () => copy(v) }, 'Approve a copy')), h('button', { className: 'main', disabled: v.tray_missing || v.payout < 0, onclick: () => pay(v, false) }, v.paid_amount != null ? 'Mark as settled' : `Mark as paid: ${rs(v.payout)}`)]);
@@ -10679,7 +10705,7 @@ function countStalls(box) {
       msg.textContent = said; busy = false;
     };
     show(body, h('div', { className: 'row' }, h('button', { onclick: async () => { leave.forEach((f) => f()); leave = []; picked = null; await load(); choose(); } }, '‹ All stalls'), h('h2', { className: 'grow' }, v.name)),
-      ...(v.paid ? [] : [h('p', { className: 'soft' }, 'Scan every coupon in the box that the stall did not scan.'), camera(ours(scan), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', scan)), msg, n]), v.money && h('h2', {}, 'Trays with Rs 10 and Rs 20'), v.money && trays, money); drawMoney();
+      ...(v.paid ? [] : [h('p', { className: 'soft' }, 'Scan every coupon in the box that the stall did not scan.'), camera(ours(scan), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', scan)), msg, n]), (v.money || v.trays.length > 0) && h('h2', {}, 'Trays with Rs 10 and Rs 20'), (v.money || v.trays.length > 0) && trays, money); drawMoney();
   }
   load().then((ok) => ok && body.isConnected && choose());
 }
@@ -10789,7 +10815,7 @@ function guest(p, reload) {
     isManager() && p.status === 'void' && b('Bring this ticket back', () => act('restore_ticket')), isManager() && p.status !== 'void' && b('Cancel this ticket', (e) => { if (sure) return act('void_ticket'); sure = true; e.target.textContent = 'Yes, cancel. Its QR stops working.'; }, 'danger'))].flat(), closeButton());
 }
 
-const CATEGORIES = ['Event Team', 'KEC Student', 'KEC Staff', 'KEC Alumni', 'Guest', 'University Student', 'Plus Two Student', 'School Student', 'Teacher', 'Professional', 'Jam Session']; // the same labels the sheet import makes
+const CATEGORIES = ['Event Team', 'Makerspace Team', 'KEC Student', 'KEC Staff', 'KEC Alumni', 'Guest', 'University Student', 'Plus Two Student', 'School Student', 'Teacher', 'Professional', 'Jam Session']; // the same labels the sheet import makes
 const competitionNames = async () => (await inEvent('competition_list')).map((c) => c.name);
 async function editGuest(p, reload) {
   const here = screen_; let known; try { known = await competitionNames(); if (here !== screen_) return; } catch (e) { if (here !== screen_) return; return dialog('Not opened', [h('p', {}, e.message)], closeButton()); }
@@ -10824,18 +10850,38 @@ function competitions(box) {
   function add() { const [l, name] = input('Competition name', '', { maxLength: 40 }), d = dialog('Add a competition', [l], closeButton('Cancel'), h('button', { onclick: () => d.run(() => inEvent('admin_competition', { p_name: name.value }), () => { picked = name.value.trim(); go(); }) }, 'Add')); }
 }
 
-async function member(u, reload) {
+async function member(u, areas, reload) {
   const here = screen_; let known; try { known = await competitionNames(); if (here !== screen_) return; } catch (e) { if (here !== screen_) return; return dialog('Not opened', [h('p', {}, e.message)], closeButton()); }
-  let role = u.role || ''; const self = u.user_id === me.user_id;
-  const [ll, label] = input('Name shown (e.g. Desk 2, Counter 1)', u.label), [vl, vendor] = input('Vendor / stall name', u.vendor), comps = choices(known, u.competitions || []);
+  const g = u.guest, mine = areasOf(g), self = u.user_id === me.user_id, fresh = u.user_id && !u.role && !u.is_admin;
+  let [role, theirs] = fresh ? suggestJob(g, mine, known) : [u.role || '', u.competitions || []];
+  const [ll, label] = input('Name shown (e.g. Desk 2, Counter 1)', u.label || (fresh ? mine.join(', ') : '')), [vl, vendor] = input('Vendor / stall name', u.vendor), comps = choices(known, theirs), [nl, other] = input('Another area', '');
   const cBox = h('div', {}, h('h2', {}, 'Competitions they lead or help with'), h('p', { className: 'soft' }, known.length ? 'They see the phone and email of these competitors.' : 'None yet. Add them in People, under Competitions.'), comps);
   const tick = (text, checked) => { const c = h('input', { type: 'checkbox', checked, disabled: self }); return [h('label', { className: 'tick' }, c, text), c]; };
-  const [al, admin] = tick('Admin (full access to everything)', u.is_admin), [ol, active] = tick('Account active', u.active);
-  const fit = () => { vl.hidden = role !== 'vendor'; cBox.hidden = role === '' || role === 'manager'; }; fit();
-  const d = dialog(u.full_name || u.email, [h('h2', {}, 'Job for this event'), [['', 'No access'], ...Object.entries(ROLES)].map(([k, l]) => h('label', { className: 'tick' }, h('input', { type: 'radio', name: 'role', checked: k === role, onchange: () => { role = k; fit(); } }), l)), vl, ll, cBox, al, ol].flat(),
+  const [al, admin] = tick('Admin (full access to everything)', !!u.is_admin), [ol, active] = tick('Account active', !!u.active);
+  const jobs = [['', 'No access'], ...Object.entries(ROLES)].map(([k, l]) => { const r = h('input', { type: 'radio', name: 'role', value: k, onchange: () => { role = k; follows = false; fit(); } }); return h('label', { className: 'tick' }, r, l); });
+  const next = h('p', { role: 'status' }), [kl, checked] = tick('I checked that this is really them', false);
+  const fit = () => { next.textContent = 'Job: ' + (u.is_admin ? 'Admin' : role ? roleName(role) : 'No access'); vl.hidden = role !== 'vendor'; cBox.hidden = role === '' || role === 'manager'; jobs.forEach((j) => { j.firstChild.checked = j.firstChild.value === role; }); }; fit();
+  // Another group usually means another job. A job someone chose by hand (a manager, say) stays, and going back to the old area brings the old job back.
+  const first = [role, theirs, label.value]; let follows = fresh || (!u.is_admin && String(suggestJob(g, mine, known)) === String([role, theirs]));
+  const place = choices(areas, mine, false, () => {
+    if (!u.user_id || !follows) return;
+    const now = place.chosen(); let name;
+    [role, theirs, name] = String([...now].sort()) === String([...mine].sort()) ? first : [...suggestJob(g, now, known), !first[2] || first[2] === mine.join(', ') ? now.join(', ') : first[2]];
+    comps.set(theirs); label.value = name; fit();
+  });
+  const newAreas = () => [...place.chosen(), ...other.value.split(',').map((x) => x.trim()).filter(Boolean)];
+  const who = !g ? [h('p', { className: 'bad' }, 'This email is not on the volunteer list. Find out who this is before you give a job.'), h('p', {}, u.email)]
+    : [fresh && h('p', { className: 'bad' }, 'Check that it is really them: in person, or call the number below. Anyone can sign up with this email.'), g.roles.some((r) => same(r, 'admin')) && u.user_id && !u.is_admin && h('p', {}, 'The list says Admin. After checking, tick Admin at the bottom.'),
+      u.user_id && u.full_name && !same(u.full_name, g.name) && h('p', {}, 'Name on the account: ' + u.full_name), ...contact(g), !u.user_id && h('p', {}, g.email ? 'Not signed up yet. The app knows them when they sign up with this email.' : 'Not signed up yet. Add their email first, so the app knows them when they sign up.')];
+  const d = dialog(u.name, [who, g && [h('h2', {}, 'Area'), place, u.user_id && next, nl, h('button', { onclick: () => { d.close(); editGuest(g, reload); } }, 'Change name, phone or email')], u.user_id && [h('h2', {}, 'Job for this event'), jobs, vl, ll, cBox, al, ol, fresh && kl]].flat(2).filter(Boolean),
     closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
-      await inEvent('admin_set_role', { p_user: u.user_id, p_role: role, p_label: label.value, p_vendor_name: vendor.value, p_competitions: comps.chosen() });
-      if (admin.checked !== u.is_admin || active.checked !== u.active) await rpc('admin_set_user', { p_user: u.user_id, p_active: active.checked, p_is_admin: admin.checked });
+      if (fresh && (role || admin.checked) && !checked.checked) throw new Error('First tick "I checked that this is really them", or choose No access.');
+      if (u.user_id) { // the job first: if it is refused, nothing has changed yet, and every step can be repeated
+        await inEvent('admin_set_role', { p_user: u.user_id, p_role: role, p_label: label.value, p_vendor_name: vendor.value, p_competitions: comps.chosen() });
+        if (admin.checked !== u.is_admin || active.checked !== u.active) await rpc('admin_set_user', { p_user: u.user_id, p_active: active.checked, p_is_admin: admin.checked });
+      }
+      const now = newAreas();
+      if (g && String([...now].sort()) !== String([...mine].sort())) await inEvent('admin_save_guest', { p_id: g.id, p_name: g.name, p_email: g.email, p_phone: g.phone, p_category: g.base_category, p_roles: [...g.roles.filter((r) => !mine.includes(r)), ...now], p_competitions: g.competitions, p_rev: g.rev });
     }, reload) }, 'Save'));
 }
 
@@ -10876,6 +10922,7 @@ const endSession = (token) => { call('/auth/v1/logout?scope=local', {}, token).c
 function signOut(message = '') {
   // Tell the server too, so this sign-in cannot be used again.
   if (session && !message) endSession(session.access);
+  book = {}; scans.problems.length = 0; $('paper').replaceChildren(); // no names stay behind for the next person on this device
   session = me = ev = renewing = null; busy = false; Object.keys(sessionStorage).filter((k) => k.startsWith(SPACE)).forEach((k) => sessionStorage.removeItem(k)); login(message);
 }
 function login(message = '', create = false) {

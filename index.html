@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-xoP/NEsXwliiaV0UNmVbjJRcmmpQh5PebXZliSLm/64='; style-src 'sha256-S7Xfad0dS1qfTMXB5fzLjO0yUEE0qGnbWpzzw6VbV4Q='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-gZ9h4VI0b6NNe5vkAeclDxhQTL3No4z/zOswl5fKHpM='; style-src 'sha256-S7Xfad0dS1qfTMXB5fzLjO0yUEE0qGnbWpzzw6VbV4Q='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -10526,7 +10526,7 @@ const SCREENS = {
   },
 };
 
-// ---------- Coupons (food stalls): one coupon for one food, and money packs as a backup ----------
+// ---------- Coupons: one coupon for one food, and money packs for merch and activities ----------
 /** A button for when a QR is badly printed: type the number under it instead. */
 function typeInstead(label, onCode, hint = 'For example VM-0012-K7QP') {
   return h('button', { onclick: () => {
@@ -10542,7 +10542,7 @@ const ours = (fn) => (code) => (code.startsWith('MSE1:') ? fn(code) : result('wa
 function readPack(code) {
   const f = /^MSE1:F:[\w-]+:(\d+):([A-Z0-9]+-\d+):(.+)$/.exec(code); if (f) return { code, label: f[2], price: Number(f[1]), name: f[3] };
   const q = /^MSE1:P:[\w-]+:(\d+):([PXC]\d+-\d+)$/.exec(code); if (q) return { code, label: q[2], price: Number(q[1]) };
-  const t = /^([PXC](?:1000|500|300|200|100))(\d{4,5})[A-Z0-9]{4}$/.exec(code.toUpperCase().replace(/[^A-Z0-9]/g, '')); return t && !code.startsWith('MSE1:') ? { code, label: t[1] + '-' + t[2], price: Number(t[1].slice(1)) } : null;
+  const t = /^([PXC](?:2000|1000|500|300|200|100))(\d{4,5})[A-Z0-9]{4}$/.exec(code.toUpperCase().replace(/[^A-Z0-9]/g, '')); return t && !code.startsWith('MSE1:') ? { code, label: t[1] + '-' + t[2], price: Number(t[1].slice(1)) } : null;
 }
 const rs = (n) => 'Rs ' + Number(n).toLocaleString('en-US');
 const lineCard = (a, b, ...more) => h('div', { className: 'card' }, h('div', { className: 'grow' }, h('b', {}, a), [b].flat().filter(Boolean).map((x) => h('span', { className: 'soft' }, x))), ...more);
@@ -10574,18 +10574,33 @@ const canSell = () => !!ev && ['admin', 'manager', 'counter'].includes(ev.role);
 
 /** "2 Veg Momo, 1 Tea" */
 const tally = (l) => { const n = new Map(); for (const c of l) n.set(c.name || c.label, (n.get(c.name || c.label) || 0) + 1); return [...n].map(([k, v]) => (l.some((c) => c.name === k) ? v + ' ' : '') + k).join(', '); };
+/** What is inside each money pack: how many of Rs 500, 100, 50, 20 and 10. The same as create_packs in the database. */
+const PACKS = { P2000: [2, 7, 4, 4, 2], P1000: [0, 6, 6, 4, 2], P500: [0, 2, 5, 2, 1], P200: [0, 0, 2, 4, 2], X100: [0, 0, 1, 2, 1] };
+/** The fewest packs that make an amount in steps of Rs 100. */
+const packsFor = (amount) => Object.keys(PACKS).flatMap((k) => { const v = Number(k.slice(1)), n = Math.max(0, Math.floor(amount / v)); amount -= n * v; return Array(n).fill(k); });
+const inside = (packs) => packs.reduce((sum, k) => sum.map((n, i) => n + PACKS[k][i]), [0, 0, 0, 0, 0]);
 function sellPacks(box) {
   const store = 'packs:' + ev.id, cart = tabStore.get(store, []), msg = h('p', { className: 'bad', role: 'alert' }), checking = new Set(), list = h('div', { className: 'grow' }), foot = h('div', { className: 'pay' }), info = h('div'), mine = h('p', { className: 'soft' });
-  let method = 'cash';
+  let method = 'cash', want = tabStore.get('want:' + store, 0); const plan = h('div', { role: 'status' }), [wantLabel, wantBox] = input('Money coupons: amount in Rs', want || '', { inputMode: 'numeric', maxLength: 9, placeholder: 'For example 1000' });
+  const ask = (n) => { want = n; wantBox.value = n || ''; draw(); }, missing = () => want - cart.reduce((n, c) => n + (c.name ? 0 : c.price), 0), blocked = () => want !== 0 && missing() !== 0; // food coupons are not part of the amount
+  wantBox.oninput = () => { const t = wantBox.value.replace(/[,\s]/g, ''); want = /^\d*$/.test(t) ? Number(t) : NaN; draw(); };
+  const drawPlan = () => {
+    const left = missing(), packs = packsFor(left || 0), names = Object.keys(PACKS).filter((k) => packs.includes(k)).map((k) => `${packs.filter((x) => x === k).length} × ${rs(k.slice(1))} pack`);
+    if (want === 0) return show(plan);
+    if (want % 100 !== 0) return show(plan, h('p', { className: 'bad' }, 'Enter an amount in steps of Rs 100, like 1000.'));
+    if (left < 0) return show(plan, h('p', { className: 'bad' }, `${rs(-left)} too much. Remove a pack.`));
+    if (!left) return show(plan, h('p', {}, h('b', {}, `✓ ${rs(want)} is ready. Take the payment.`)));
+    show(plan, h('p', {}, h('b', {}, `${left < want ? 'Still to give' : 'Give'}: ${names.join(' + ')}`), h('br'), h('span', { className: 'soft' }, 'Inside: ' + inside(packs).map((n, i) => n && `${n} × Rs ${[500, 100, 50, 20, 10][i]}`).filter(Boolean).join(', ') + '. Scan the black cover of each pack.')));
+  };
   const totals = async () => { try { const c = (await inEvent('coupon_report')).counters.find((x) => !isManager() || x.counter === (ev.label || me.full_name || me.email)); mine.textContent = c ? `My totals: cash ${rs(c.cash)} (refunds ${rs(c.refunds)} already taken off), eSewa ${rs(c.esewa)}, ${c.foods} food coupons${c.packs ? `, ${c.packs} packs` : ''}` : ''; } catch {} };
   const drawInfo = () => { const n = packSales.mine().length, bad = packSales.problems(); show(info, n > 0 && h('p', { className: 'bad' }, `Sales saved on this phone, not sent yet: ${n}. They are sent when the internet is back.`), ...bad.map((p) => h('p', { className: 'bad' }, p)), bad.length > 0 && h('button', { onclick: () => { keep.set(packSales.bad(), []); drawInfo(); } }, 'I told a manager')); };
   const draw = () => {
-    tabStore.set(store, cart); const total = cart.reduce((n, c) => n + c.price, 0);
+    drawPlan(); tabStore.set(store, cart); tabStore.set('want:' + store, want); const total = cart.reduce((n, c) => n + c.price, 0);
     show(list, cart.length ? [...cart].reverse().map((c) => cartCard(c, busy, () => { cart.splice(cart.indexOf(c), 1); draw(); })) /* the newest on top, not under the pay button */ : h('p', { className: 'soft' }, 'Coupons you scan are listed here.'));
     show(foot, h('div', { className: 'row' }, h('span', { className: 'grow' }, cart.length === 1 ? '1 coupon' : cart.length + ' coupons'), h('span', { className: 'big' }, rs(total))),
       h('div', { className: 'seg' }, [['cash', 'Cash'], ['esewa', 'eSewa']].map(([k, l]) => h('button', { disabled: busy, 'aria-pressed': String(method === k), onclick: () => { method = k; draw(); } }, l))),
       method === 'esewa' && h('p', { className: 'soft' }, 'Look for the money in our own account first. A screenshot is not enough.'),
-      h('button', { className: 'main', disabled: busy || !cart.length, onclick: sell }, `Payment received: ${rs(total)}`)); drawInfo();
+      h('button', { className: 'main', disabled: busy || !cart.length || blocked(), onclick: sell }, `Payment received: ${rs(total)}`)); drawInfo();
   };
   const add = async (code) => {
     if (busy) return;
@@ -10604,22 +10619,22 @@ function sellPacks(box) {
     beep(true); msg.textContent = ''; cart.push(p); draw();
   };
   async function sell() {
-    if (busy || !cart.length) return;
+    if (busy || !cart.length || blocked()) return;
     if (checking.size) { msg.textContent = 'Wait, still checking a number.'; return; }
-    const sold = [...cart], id = packSales.save(sold, method), s = packSales.waiting()[id], what = `${tally(sold)} · ${rs(s.total)}`;
-    busy = true; packSales.now = id; cart.length = 0; draw();
+    const asked = want, sold = [...cart], id = packSales.save(sold, method), s = packSales.waiting()[id], what = `${tally(sold)} · ${rs(s.total)}`;
+    busy = true; packSales.now = id; cart.length = 0; ask(0);
     try {
       const o = await packSales.post(id, s, false); packSales.drop(id);
       if (o.result === 'ok') { msg.textContent = ''; result('ok', 'Sold', what, method === 'cash' ? 'Cash' : 'eSewa', sold.every((c) => c.name) ? 'Hand over the coupons.' : 'Hand over the coupons. Keep the black covers.'); totals(); }
-      else { cart.push(...sold); result('bad', 'Not sold', o.message); }
+      else { cart.push(...sold); ask(asked); result('bad', 'Not sold', o.message); }
     } catch (e) {
       if (!ev) { packSales.now = null; return result('warn', 'Sold, saved here', what, 'Hand over the coupons.', 'Sign in again to send this sale.'); } // the sign-in ended during the sale
       if (e instanceof Offline) result('warn', 'Sold, saved here', what, 'No connection. Hand over the coupons.', 'Write the coupon numbers on the paper list too. Do not sell them again.');
-      else { packSales.drop(id); cart.push(...sold); result('bad', 'Not sold', e.message); }
+      else { packSales.drop(id); cart.push(...sold); ask(asked); result('bad', 'Not sold', e.message); }
     }
     busy = false; packSales.now = null; draw(); strand();
   }
-  box.append(head('Sell coupons', ev.label || 'Scan each coupon you hand over'), camera(ours(add), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', add)), msg, info, list, foot, mine);
+  box.append(head('Sell coupons', ev.label || 'Scan each food coupon, and the black cover of each money pack'), wantLabel, h('div', { className: 'chips' }, [200, 500, 1000, 2000].map((n) => h('button', { onclick: () => { if (!busy) ask(n); } }, n.toLocaleString('en-US')))), plan, camera(ours(add), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', add)), msg, info, list, foot, mine);
   draw(); totals(); every(5000, async () => { drawInfo(); });
 }
 
@@ -10653,7 +10668,7 @@ function takeBack(box) {
       catch (e) { if (!(e instanceof Offline)) tabStore.set(store, {}); throw e; }
     }, () => { inn.length = out.length = 0; tabStore.set('return:' + ev.id, {}); draw(); result('ok', swap ? 'Exchanged' : `Give ${rs(a)}`, swap ? 'Hand over the new coupons.' : 'In cash'); }) }, 'Done, all punched'));
   }
-  box.append(head('Refund', 'Needs internet. For another food, refund it and sell a new coupon.'), camera(ours(add), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', add)), msg, body);
+  box.append(head('Refund', 'Needs internet. To swap a big money coupon for small ones, scan it, then scan the black cover of a pack of the same value.'), camera(ours(add), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', add)), msg, body);
   const open = tabStore.get('return:' + ev.id, {}); if (open.inn) { inn.push(...open.inn); out.push(...open.out); msg.textContent = 'This was not finished: no answer came. Tap the button below again. It is never paid twice.'; }
   draw();
 }
@@ -10711,11 +10726,11 @@ function countStalls(box) {
 }
 
 function couponOverview(box) {
-  box.append(head('Coupons', 'Food stalls')); const list = h('div'); box.append(list);
+  box.append(head('Coupons', 'Food, and money coupons for merch and activities')); const list = h('div'); box.append(list);
   every(15000, async (on) => {
     try {
       const [r, packs] = await Promise.all([inEvent('coupon_report'), inEvent('packs_list')]); if (!on()) return;
-      const names = { P1000: 'Rs 1,000 packs', P500: 'Rs 500 packs', P200: 'Rs 200 packs', X100: 'Exchange packs, Rs 100', C300: 'Stall change, Rs 300' };
+      const names = { P2000: 'Rs 2,000 packs', P1000: 'Rs 1,000 packs', P500: 'Rs 500 packs', P200: 'Rs 200 packs', X100: 'Rs 100 packs', C300: 'Stall change, Rs 300' };
       const foods = (r.types || []).filter((x) => x.kind === 'item'), low = (n) => n < 10 && h('span', { className: 'pill no' }, n ? 'Running low' : 'None left');
       show(list, h('h2', {}, 'Food'), ...(foods.length ? foods.map((x) => lineCard(x.name, [`${rs(x.price)} at ${x.vendor}`, `${x.left} left of ${x.printed}, sold ${x.sold}, used ${x.used}${x.returned ? `, refunded ${x.returned}` : ''}`], low(x.left))) : [h('p', { className: 'soft' }, 'No food coupons yet. Add them on the coupon print page.')]),
         h('h2', {}, 'Counters'), ...(r.counters.length ? r.counters.map((x) => lineCard(x.counter, [`Cash ${rs(x.cash)} (refunds ${rs(x.refunds)} taken off)`, `eSewa ${rs(x.esewa)}`, `${x.foods} food coupons sold${x.packs ? `, ${x.packs} packs sold` : ''}, ${x.returned} refunded`])) : [h('p', { className: 'soft' }, 'No sales yet.')]),

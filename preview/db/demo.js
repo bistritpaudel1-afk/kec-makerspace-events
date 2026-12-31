@@ -45,7 +45,7 @@ export async function makeDemo(PGlite, pgcrypto, read) {
   for (const p_code of ['VM', 'CM', 'BR']) await rpc(id.mgr, 'create_coupons', { p_event: ev, p_code, p_count: 20 });
   for (const [p_kind, p_count] of [['P2000', 3], ['P1000', 5], ['P500', 10], ['P200', 20], ['X100', 12], ['C300', 4]]) await rpc(id.mgr, 'create_packs', { p_event: ev, p_kind, p_count });
   for (const [p_price, p_count] of [[500, 20], [100, 120], [50, 120], [20, 80], [10, 40]]) await rpc(id.mgr, 'create_money', { p_event: ev, p_price, p_count });
-  await rpc(id.mgr, 'tour_make', { p_event: ev, p_first: '11:00', p_last: '15:45', p_break_from: '13:00', p_break_to: '13:30', p_minutes: 15, p_capacity: 10, p_walk_ups: 2, p_guides: [id.guide2, id.guide3] });
+  await rpc(id.mgr, 'tour_make', { p_event: ev, p_first: '11:00', p_last: '15:15', p_break_from: '13:00', p_break_to: '13:30', p_minutes: 30, p_capacity: 10, p_walk_ups: 2, p_guides: [id.guide2, id.guide3] });
   // Known codes, so one printed sheet of samples works on every device. Real codes are random.
   await db.exec("update attendees set token = 'demo-' || ticket_no; update coupons set token = 'demo-' || label, code = 'TEST' where code is not null; update coupon_packs set token = 'demo-' || label, code = 'TEST'");
 

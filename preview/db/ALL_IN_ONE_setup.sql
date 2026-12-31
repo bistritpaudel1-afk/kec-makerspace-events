@@ -1460,10 +1460,13 @@ create or replace function public._tour_taken(p_tour uuid) returns int
 language sql stable security definer set search_path = public as $$ select count(*)::int from tour_bookings where tour_id = p_tour and status in ('booked','arrived') $$;
 
 -- Makes or changes the timetable. Tours with bookings are never removed, and tours that have started are left alone.
--- Guides take turns in the order given. p_turns false: tours keep the guide they have, for example after the lead swapped one.
+-- Two rows of tours run side by side, the second starts 15 minutes after the first. After each tour that guide rests 15 minutes.
+-- With 30 minute tours: 11:00 and 11:15, then 11:45 and 12:00. The long break of the second row is also 15 minutes later.
+-- Guides take turns in the order given. One guide alone gets only the first row, because the rows overlap.
+-- p_turns false: tours keep the guide they have, for example after the lead swapped one.
 create or replace function public.tour_make(p_event uuid, p_first time, p_last time, p_break_from time, p_break_to time, p_minutes int, p_capacity int, p_walk_ups int, p_guides uuid[], p_turns boolean default true)
 returns int language plpgsql security definer set search_path = public as $$
-declare d date; t time; n int := 0; mins int[]; m int; keep timestamptz[] := '{}'; at_ timestamptz; bad text;
+declare d date; n int := 0; m int; upto int := extract(epoch from p_last)::int / 60; off int; rest_from int; rest_to int; one boolean := coalesce(cardinality(p_guides), 0) = 1; keep timestamptz[] := '{}'; at_ timestamptz; bad text;
 begin
   if not has_role(p_event, array['manager']) then raise exception 'not allowed'; end if;
   if p_first is null or p_last is null or p_last < p_first then raise exception 'Enter the first and the last tour time.'; end if;
@@ -1475,20 +1478,24 @@ begin
   perform pg_advisory_xact_lock(hashtext('tours' || p_event::text));
   select event_date into d from events where id = p_event;
   if d is null then raise exception 'The event has no date.'; end if;
-  for m in select generate_series(extract(epoch from p_first)::int / 60, extract(epoch from p_last)::int / 60, p_minutes) loop
-    t := time '00:00' + make_interval(mins => m);
-    continue when p_break_from is not null and t < p_break_to and t + make_interval(mins => p_minutes) > p_break_from;
-    keep := keep || ((d + t) at time zone 'Asia/Kathmandu');
+  foreach off in array array[0, 15] loop
+    m := extract(epoch from p_first)::int / 60 + off; rest_from := extract(epoch from p_break_from)::int / 60 + off; rest_to := extract(epoch from p_break_to)::int / 60 + off;
+    while m <= upto loop
+      if m < rest_to and m + p_minutes > rest_from then m := rest_to; continue; end if;
+      keep := keep || ((d + make_interval(mins => m)) at time zone 'Asia/Kathmandu');
+      m := m + p_minutes + 15;
+    end loop;
   end loop;
+  keep := array(select x from unnest(keep) x order by x);
   perform 1 from tours where event_id = p_event order by id for update;
   select string_agg(_tour_time(starts_at), ', ' order by starts_at) into bad from tours x where event_id = p_event and starts_at > now()
     and case when starts_at = any(keep) then _tour_taken(id) > p_capacity else _tour_taken(id) > 0 end;
   if bad is not null then raise exception 'People are booked on: %. Move them first.', bad; end if;
   delete from tours where event_id = p_event and starts_at > now() and not starts_at = any(keep);
   foreach at_ in array keep loop
-    insert into tours(event_id, starts_at, minutes, capacity, walk_ups, guide_id) values (p_event, at_, p_minutes, p_capacity, p_walk_ups, p_guides[n % greatest(cardinality(p_guides), 1) + 1])
+    insert into tours(event_id, starts_at, minutes, capacity, walk_ups, guide_id) values (p_event, at_, p_minutes, p_capacity, p_walk_ups, case when one and n % 2 = 1 then null else p_guides[n % greatest(cardinality(p_guides), 1) + 1] end)
       on conflict (event_id, starts_at) do update set minutes = excluded.minutes, capacity = excluded.capacity, walk_ups = excluded.walk_ups,
-        guide_id = case when p_turns is false and tours.guide_id = any(p_guides) then tours.guide_id else excluded.guide_id end
+        guide_id = case when p_turns is false and not one and tours.guide_id = any(p_guides) then tours.guide_id else excluded.guide_id end
       where tours.starts_at > now();
     n := n + 1;
   end loop;

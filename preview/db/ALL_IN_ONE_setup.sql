@@ -170,6 +170,10 @@ insert into public.app_settings(key, value)
   values ('mailer_secret', encode(gen_random_bytes(24),'hex'))
   on conflict (key) do nothing;
 
+-- When someone typed an email on the sign-in page. Only the time, never the email. Used to stop endless guessing.
+create table if not exists public.sign_in_checks (at timestamptz not null default now());
+alter table public.sign_in_checks enable row level security;
+
 -- ---------- Helper functions ----------
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -841,13 +845,24 @@ begin
     left join profiles p on p.id = l.user_id left join event_roles r on r.user_id = l.user_id and r.event_id = p_event), '[]'::jsonb);
 end $$;
 
--- Only signed-in users may call the app functions; mailer functions are protected by the secret.
+-- The sign-in page asks this before anyone is signed in: true = no account yet, so create a password. false = ask for the password.
+-- It says nothing else: no name, no job, not whether someone is on the volunteer list. Null = too many questions this minute, so the page asks the person.
+create or replace function public.first_time(p_email text) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  delete from sign_in_checks where at < now() - interval '1 minute';
+  if (select count(*) from sign_in_checks) >= 60 then return null; end if;
+  insert into sign_in_checks default values;
+  return not exists (select 1 from auth.users where lower(email) = lower(trim(coalesce(p_email, ''))));
+end $$;
+
+-- Only signed-in users may call the app functions; mailer functions are protected by the secret. first_time is for the sign-in page.
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
 grant execute on function public.mailer_pending(text,int), public.mailer_mark(text,uuid,boolean,text),
-  public.mailer_import(text,text,jsonb) to anon;
+  public.mailer_import(text,text,jsonb), public.first_time(text) to anon;
 revoke execute on function public.mailer_pending(text,int), public.mailer_mark(text,uuid,boolean,text),
-  public.mailer_import(text,text,jsonb) from authenticated;
+  public.mailer_import(text,text,jsonb), public.first_time(text) from authenticated;
 -- Internal helpers: only the functions above may use them.
 revoke execute on function public.log_action(uuid,text,text,text,jsonb), public._mailer_ok(text),
   public._coupon_info(coupons), public._stall(uuid,text),

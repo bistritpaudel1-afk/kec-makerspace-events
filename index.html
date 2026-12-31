@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-sK1Whor4SCMD/n0xV/yVFgqiLHsV1+UTxCA+sJ6kfSw='; style-src 'sha256-07uGIpfSdF0XnOSXJ2Gb4/WlB7MxiqZvo+KA6jqAv64='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-bX4dVkd45kDC6xFSpom3WyBi0DUQ+AAWcvrD2oJhDi0='; style-src 'sha256-07uGIpfSdF0XnOSXJ2Gb4/WlB7MxiqZvo+KA6jqAv64='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -10370,7 +10370,21 @@ function open(t) {
   const hidden = inMore(), lit = hidden.includes(tab) ? 'more' : tab;
   show(nav, tabs().filter((k) => !hidden.includes(k)).map((k) => h('button', { onclick: () => open(k), ...(k === lit ? { 'aria-current': 'page' } : {}) }, h('span', {}, icon(k)), NAMES[k])));
   SCREENS[tab]();
+  if (!history.state) spare(); else if (history.state.tab !== tab) history.pushState({ tab }, ''); // a step of its own, so swiping back stays in the app
 }
+/** Browsers ignore steps added without a tap, so several swipes in a row need several steps in store. */
+const spare = () => { for (let i = 0; i < 6; i++) history.pushState({ tab }, ''); };
+/** Swiping back closes an open window, or shows the screen before. Leaving the page could close the tab, and that ends the sign-in. */
+window.addEventListener('popstate', (e) => {
+  if (!session) return;
+  if (!ev) return e.state || spare(); // waiting for a job, or choosing an event
+  const d = document.querySelector('dialog[open]'), stay = busy || $('result') || d;
+  if (d && !d.busy && !busy) d.close();
+  if (e.state?.tab === tab) return;
+  if (stay) return history.pushState({ tab }, '');
+  if (!e.state?.tab && tab === tabs()[0]) return spare();
+  open(e.state?.tab);
+});
 
 /** The phone directory stays here while the page is open, so it still works without internet. It is never saved on the phone. */
 let book = {};
@@ -10851,7 +10865,7 @@ function everyone(box) {
   const load = async () => {
     const mine = ++turn;
     try {
-      const l = await inEvent('search_attendees', { p_q: q.value.trim(), p_limit: 100 }); if (mine !== turn) return;
+      const l = await inEvent('search_attendees', { p_q: q.value.trim(), p_limit: 5000 }); if (mine !== turn) return;
       show(list, l.length ? l.map((p) => h('button', { className: 'card', onclick: () => guest(p, load) }, stub(short(p.ticket_no)), h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, commas(p.category)),
         isManager() && p.email && p.email_status !== 'sent' && h('span', { className: p.email_status === 'failed' ? 'bad' : 'soft' }, p.email_status === 'failed' ? 'Email failed' : 'Email to send')), arrivedPill(p))) : h('p', {}, 'Nobody found.'));
     } catch (e) { if (mine === turn) show(list, h('p', { className: 'bad' }, e.message)); }
@@ -10979,23 +10993,33 @@ function signOut(message = '') {
   book = {}; scans.problems.length = 0; $('paper').replaceChildren(); // no names stay behind for the next person on this device
   session = me = ev = renewing = null; busy = false; Object.keys(sessionStorage).filter((k) => k.startsWith(SPACE)).forEach((k) => sessionStorage.removeItem(k)); login(message);
 }
-function login(message = '', create = false) {
-  clear(); nav.hidden = true;
-  const [nl, name] = input('Your full name', '', { autocomplete: 'name', required: create }), [el, email] = input('Email', '', { type: 'email', autocomplete: 'username', required: true }), [pl, pass] = input('Password', '', { type: 'password', autocomplete: create ? 'new-password' : 'current-password', required: true, minLength: 6 });
-  const err = h('p', { className: 'bad', role: 'alert' }, message), go = h('button', { className: 'main' }, create ? 'Create account' : 'Sign in');
-  view.append(head('KEC Makerspace Events', 'Tickets, entry and coupons'), h('form', { onsubmit: async (e) => {
+/** Email first. Then a new person creates a password, and everyone else types theirs. step: '' the email, 'new', 'old', or 'ask' when the server could not say which. */
+function login(message = '', step = '', mail = '') {
+  clear(); nav.hidden = true; const create = step === 'new';
+  const [nl, name] = input('Your full name', '', { autocomplete: 'name', required: create }), [el, email] = input('Email', mail, { type: 'email', autocomplete: 'username', required: true, readOnly: !!step });
+  const [pl, pass] = input(create ? 'Create a password' : 'Password', '', { type: 'password', autocomplete: create ? 'new-password' : 'current-password', required: true, minLength: 6 });
+  const err = h('p', { className: 'bad', role: 'alert' }, message), go = h('button', { className: 'main' }, create ? 'Create account' : step ? 'Sign in' : 'Continue');
+  view.append(head('KEC Makerspace Events', create ? 'Welcome. This email is new here.' : step ? 'Welcome back' : 'Tickets, entry and coupons'), h('form', { onsubmit: async (e) => {
     e.preventDefault(); go.disabled = true; err.textContent = '';
     try {
-      const b = { email: email.value.trim(), password: pass.value };
+      const to = email.value.trim().toLowerCase();
+      if (!step) {
+        const fresh = await call('/rest/v1/rpc/first_time', { p_email: to }).catch((x) => { if (x instanceof Offline) throw x; return null; });
+        return login('', fresh === null ? 'ask' : fresh ? 'new' : 'old', to);
+      }
+      const b = { email: to, password: pass.value };
       const s = create ? await call('/auth/v1/signup', { ...b, data: { full_name: name.value.trim() } }) : await call('/auth/v1/token?grant_type=password', b);
       if (!s.access_token) throw new Error('Account created. Confirm the email, then sign in.');
       startSession(s); await load();
     } catch (x) { err.textContent = x.message; }
     go.disabled = false;
-  } }, create && nl, el, pl, err, go), h('p', {}, h('button', { onclick: () => login('', !create) }, create ? 'I already have an account' : 'New team member? Create an account')), create && h('p', { className: 'soft' }, 'After creating your account, ask an admin to give you a job.') || '');
+  } }, el, create && nl, step && pl, create && h('p', { className: 'soft' }, 'At least 6 characters. Use one that you use nowhere else, and remember it: you need it every time.'), err, go),
+  ...(step ? [step === 'ask' && h('p', {}, h('button', { onclick: () => login('', 'new', mail) }, 'First time? Create a password')), h('p', {}, h('button', { onclick: () => login('', '', mail) }, 'Use another email')),
+    h('p', { className: 'soft' }, create ? 'After this, ask an admin to give you a job.' : 'Forgot your password? Ask an admin to help you set a new one.')] : [h('p', { className: 'soft' }, 'Volunteers: use the email you gave us.')]).filter(Boolean));
+  if (step) (create ? name : pass).focus();
 }
-function pickEvent() { ev = null; clear(); nav.hidden = true; view.append(head('Choose an event', me.email), ...me.events.map((e) => h('button', { className: 'card', onclick: () => { ev = e; open(''); scans.send(); packSales.send(); } }, h('b', {}, e.name), roleName(e.role))), h('button', { onclick: () => signOut() }, 'Sign out')); }
-function noAccess() { ev = null; clear(); nav.hidden = true; view.append(head('Waiting for access'), h('p', {}, `You're signed in as ${me?.email || 'a team member'}. Ask an admin to give you a job for the event, then tap Refresh.`), h('div', { className: 'row' }, h('button', { onclick: () => load().catch((e) => alert(e.message)) }, 'Refresh'), h('button', { onclick: () => signOut() }, 'Sign out'))); }
+function pickEvent() { ev = null; tab = ''; clear(); nav.hidden = true; if (!history.state) spare(); view.append(head('Choose an event', me.email), ...me.events.map((e) => h('button', { className: 'card', onclick: () => { ev = e; open(''); scans.send(); packSales.send(); } }, h('b', {}, e.name), roleName(e.role))), h('button', { onclick: () => signOut() }, 'Sign out')); }
+function noAccess() { ev = null; tab = ''; clear(); nav.hidden = true; if (!history.state) spare(); view.append(head('Waiting for access'), h('p', {}, `You're signed in as ${me?.email || 'a team member'}. Ask an admin to give you a job for the event, then tap Refresh.`), h('div', { className: 'row' }, h('button', { onclick: () => load().catch((e) => alert(e.message)) }, 'Refresh'), h('button', { onclick: () => signOut() }, 'Sign out'))); }
 async function load() {
   me = await rpc('my_access');
   if (!me?.active || !me.events.length) return noAccess();
@@ -11012,6 +11036,7 @@ setInterval(async () => {
   if (JSON.stringify(now) !== JSON.stringify(ev)) { ev = now; open(tab); }
 }, 60000);
 
+history.replaceState(null, ''); // steps from before a reload may be gone, so begin again
 if (session) load().catch((e) => { if (session) { view.replaceChildren(head('KEC Makerspace Events'), h('p', { className: 'bad' }, e.message), h('button', { onclick: () => location.reload() }, 'Try again')); } });
 else login();
 </script>

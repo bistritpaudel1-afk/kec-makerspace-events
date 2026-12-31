@@ -18,7 +18,7 @@ create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profiles (id, email, full_name)
-  values (new.id, coalesce(new.email,''), coalesce(new.raw_user_meta_data->>'full_name',''))
+  values (new.id, left(coalesce(new.email,''), 200), left(trim(coalesce(new.raw_user_meta_data->>'full_name','')), 80))
   on conflict (id) do nothing;
   return new;
 end $$;
@@ -301,10 +301,8 @@ language sql stable security definer set search_path = public as $$
   from profiles p where p.id = auth.uid() and p.active
 $$;
 
-create or replace function public.update_my_name(p_name text) returns void
-language sql security definer set search_path = public as $$
-  update profiles set full_name = left(trim(p_name), 80) where id = auth.uid();
-$$;
+-- Nobody renames themselves: an admin must be able to trust the name next to a job.
+drop function if exists public.update_my_name(text);
 
 -- ---------- Ticket scanning ----------
 -- p_scanned_at is set only when a phone sends a scan it saved while offline.
@@ -424,6 +422,12 @@ begin
     where everyone or lower(k.name) = any(mine)), '[]'::jsonb);
 end $$;
 
+-- Someone who helps at the event, not a guest, judge, stall or competitor.
+create or replace function public._helps(p_roles text[]) returns boolean
+language sql immutable as $$
+  select exists (select 1 from unnest(p_roles) x where lower(trim(regexp_replace(x, '[\s' || chr(160) || ']+', ' ', 'g'))) in ('admin','lead','moderator','guide','organizer','volunteer'))
+$$;
+
 -- Phone numbers of the people helping, for the people helping. Not for food stalls. Guests, judges and competitors without a helping role are never listed.
 create or replace function public.phone_directory(p_event uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -431,9 +435,9 @@ begin
   if not has_role(p_event, array['manager','desk','counter','viewer','lead','guide','tour_lead']) then raise exception 'not allowed'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('name', a.full_name, 'roles', to_jsonb(k.roles), 'phone', a.phone) order by lower(a.full_name))
     from attendees a cross join lateral (
-      select array_agg(t order by n) filter (where t !~* '^team ') roles, bool_or(lower(t) in ('admin','lead','moderator','guide','organizer','volunteer')) helps
+      select array_agg(t order by n) filter (where t !~* '^team ') roles
       from unnest(a.roles) with ordinality u(x, n), regexp_replace(x, '[\s' || chr(160) || ']+', ' ', 'g') t) k
-    where a.event_id = p_event and a.status = 'active' and k.helps), '[]'::jsonb);
+    where a.event_id = p_event and a.status = 'active' and _helps(a.roles)), '[]'::jsonb);
 end $$;
 
 create or replace function public.event_stats(p_event uuid)
@@ -639,7 +643,7 @@ declare c coupons; tok text;
 begin
   if not has_role(p_event, array['manager','counter','vendor']) then raise exception 'not allowed'; end if;
   tok := _qr_token(p_payload, 'C');
-  select * into c from coupons where token = tok and event_id = p_event and pack_id is null;
+  select * into c from coupons where token = tok and event_id = p_event and pack_id is null and (code is null or type_id in (select id from coupon_types where kind = 'item'));
   if p_payload ~ '^MSE1:[MPF]:' then return jsonb_build_object('result','invalid','message','Use the web page for this coupon, not the app.'); end if;
   if c.id is null then return jsonb_build_object('result','invalid','message','Not a valid coupon for this event.'); end if;
   return jsonb_build_object('result','ok') || _coupon_info(c);
@@ -656,15 +660,14 @@ begin
   if cardinality(p_payloads) = 0 then return jsonb_build_object('result','error','message','No coupons to sell.'); end if;
   foreach p in array p_payloads loop
     tok := _qr_token(p, 'C');
-    select * into c from coupons where token = tok and event_id = p_event and pack_id is null for update;
+    select * into c from coupons where token = tok and event_id = p_event and pack_id is null and (code is null or type_id in (select id from coupon_types where kind = 'item')) for update;
     if c.id is null then bad := bad || 'unknown'::text;
     elsif c.status <> 'printed' then bad := bad || (c.label || ' is ' || c.status);
     end if;
   end loop;
   select * into done from coupon_sales where id = p_sale and event_id = p_event and sold_by = auth.uid();
   if done.id is not null then
-    update coupon_sales set method = p_method where id = done.id;
-    return jsonb_build_object('result','ok','sale_id', done.id, 'total', done.total, 'count', done.coupon_count);
+    return jsonb_build_object('result','ok','sale_id', done.id, 'total', done.total, 'count', done.coupon_count, 'method', done.method);  -- a finished sale never changes
   end if;
   if array_length(bad,1) > 0 then
     return jsonb_build_object('result','error','message', array_to_string(bad, ', '));
@@ -679,7 +682,7 @@ begin
   end loop;
   update coupon_sales set total = tot, coupon_count = n where id = sale;
   perform log_action(p_event, 'coupon_sell', sale::text, 'ok', jsonb_build_object('total', tot, 'count', n, 'method', p_method));
-  return jsonb_build_object('result','ok','sale_id', sale, 'total', tot, 'count', n);
+  return jsonb_build_object('result','ok','sale_id', sale, 'total', tot, 'count', n, 'method', p_method);
 end $$;
 
 -- Vendor: accept (use) a sold coupon
@@ -692,7 +695,7 @@ begin
   select vendor_id into my_vendor from event_roles where event_id = p_event and user_id = auth.uid();
   if p_payload ~ '^MSE1:[MPF]:' then return jsonb_build_object('result','invalid','message','Use the web page for this coupon, not the app.'); end if;
   tok := _qr_token(p_payload, 'C');
-  select * into c from coupons where token = tok and event_id = p_event and pack_id is null for update;
+  select * into c from coupons where token = tok and event_id = p_event and pack_id is null and (code is null or type_id in (select id from coupon_types where kind = 'item')) for update;
   if c.id is null then
     perform log_action(p_event, 'coupon_redeem', left(coalesce(tok,p_payload),12), 'invalid');
     return jsonb_build_object('result','invalid','message','Not a valid coupon. Do not accept.');
@@ -730,6 +733,16 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object('user_id', p.id, 'email', p.email, 'full_name', p.full_name,
       'is_admin', p.is_admin, 'active', p.active, 'role', r.role, 'label', r.label, 'competitions', to_jsonb(coalesce(r.competitions,'{}')), 'vendor', v.name) order by p.email)
     from profiles p left join event_roles r on r.user_id = p.id and r.event_id = p_event left join vendors v on v.id = r.vendor_id), '[]'::jsonb);
+end $$;
+
+-- The helpers on the guest list, so an admin sees who should have which job. It never gives access by itself: anyone can sign up with any email.
+create or replace function public.team_list(p_event uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'not allowed'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'ticket_no', a.ticket_no, 'name', a.full_name, 'email', a.email, 'phone', a.phone,
+      'base_category', a.category, 'roles', to_jsonb(a.roles), 'competitions', to_jsonb(a.competitions), 'rev', _rev(a)) order by lower(a.full_name))
+    from attendees a where a.event_id = p_event and a.status = 'active' and _helps(a.roles)), '[]'::jsonb);
 end $$;
 
 -- role '' removes the role for this event. vendor_name creates the vendor if needed.
@@ -858,15 +871,15 @@ on conflict (slug) do nothing;
 -- The secret for the Gmail script:
 -- select value from public.app_settings where key = 'mailer_secret';
 
--- Coupons for the food stalls: sell, exchange, refund, count and pay. Run after 001 and 002. Safe to run again.
--- Two kinds: a coupon for one food (what the event uses), and packs of small money coupons (kept as a backup).
--- QR payloads: food coupons "MSE1:F:<token>:<price>:<label>:<name>", pack coupons "MSE1:M:<token>", pack covers "MSE1:P:<token>:<amount>:<label>". They are not "MSE1:C:", so the
+-- Coupons: sell, exchange, refund, count and pay. Run after 001 and 002. Safe to run again.
+-- Three kinds: a coupon for one food, loose money coupons sold by serial number (what the event uses), and packs of money coupons (the older way, and change for stalls).
+-- QR payloads: food coupons "MSE1:F:<token>:<price>:<label>:<name>", pack coupons "MSE1:M:<token>", loose money coupons "MSE1:M:<token>:<price>:<label>", pack covers "MSE1:P:<token>:<amount>:<label>". They are not "MSE1:C:", so the
 -- older coupon screens can never sell or use them by mistake.
 
 create table if not exists public.coupon_packs (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events(id) on delete cascade,
-  kind text not null check (kind in ('P1000','P500','P200','X100','C300')),
+  kind text not null check (kind in ('P2000','P1000','P500','P200','X100','C300')),
   serial int not null,
   label text not null,                   -- P200-0012
   code text not null,                    -- the 4 random letters after the label
@@ -881,6 +894,8 @@ create table if not exists public.coupon_packs (
   active_at timestamptz,
   unique (event_id, label)
 );
+alter table public.coupon_packs drop constraint if exists coupon_packs_kind_check;  -- the Rs 2,000 pack came later
+alter table public.coupon_packs add constraint coupon_packs_kind_check check (kind in ('P2000','P1000','P500','P200','X100','C300'));
 -- Coupons that came back to the counter: one row for each refund or exchange.
 create table if not exists public.coupon_returns (
   id uuid primary key,
@@ -950,7 +965,7 @@ create index if not exists coupons_number on public.coupons(event_id, public._ty
 create or replace function public._pack_coupon(p_event uuid, p text) returns coupons
 language sql stable security definer set search_path = public as $$
   select c from coupons c where c.event_id = p_event and c.code is not null
-    and case when p like 'MSE1:%' then c.token = coalesce(_qr_token(p, 'M'), split_part(_qr_token(p, 'F'), ':', 1)) else _typed(c.label || c.code) = _typed(p) end
+    and case when p like 'MSE1:%' then c.token = split_part(coalesce(_qr_token(p, 'M'), _qr_token(p, 'F')), ':', 1) else _typed(c.label || c.code) = _typed(p) end
 $$;
 create or replace function public._pack(p_event uuid, p text) returns coupon_packs
 language sql stable security definer set search_path = public as $$
@@ -961,6 +976,9 @@ $$;
 create or replace function public._guess_guard(p_event uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
+  -- A read-only call could not write down a wrong number, so it would never be counted.
+  if current_setting('transaction_read_only') = 'on' then raise exception 'not allowed'; end if;
+  perform pg_advisory_xact_lock(hashtext('guess' || auth.uid()::text));  -- many guesses at the same moment are counted one by one
   if (select count(*) from audit_log where event_id = p_event and user_id = auth.uid() and action = 'wrong_number' and at > now() - interval '10 minutes') >= 20 then
     raise exception 'Too many wrong numbers. Wait 10 minutes, or ask a manager.';
   end if;
@@ -976,19 +994,20 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare amt int := nullif(regexp_replace(coalesce(p_kind,''), '\D', '', 'g'), '')::int; first int; made uuid[]; v int; n int; tid uuid; start int;
 begin
   if not has_role(p_event, array['manager']) then raise exception 'not allowed'; end if;
-  if p_kind is null or p_kind not in ('P1000','P500','P200','X100','C300') then raise exception 'Unknown pack.'; end if;
+  if p_kind is null or p_kind not in ('P2000','P1000','P500','P200','X100','C300') then raise exception 'Unknown pack.'; end if;
   if p_count is null or p_count not between 1 and 200 then raise exception 'Print between 1 and 200 packs at a time.'; end if;
   perform pg_advisory_xact_lock(hashtext(p_event::text));
   select coalesce(max(serial),0) + 1 into first from coupon_packs where event_id = p_event and kind = p_kind;
   with x as (insert into coupon_packs(event_id, kind, serial, label, code, token, amount)
     select p_event, p_kind, g, p_kind || '-' || lpad(g::text, 4, '0'), _code4(), _token(), amt from generate_series(first, first + p_count - 1) g returning id, serial)
   select array_agg(id order by serial) into made from x;
-  for v, n in select * from (values (100, case p_kind when 'P1000' then 6 when 'P500' then 2 else 0 end),
-      (50, case p_kind when 'P1000' then 6 when 'P500' then 5 when 'P200' then 2 when 'X100' then 1 else 0 end),
-      (20, case p_kind when 'P1000' then 4 when 'P500' then 2 when 'P200' then 4 when 'X100' then 2 else 11 end),
-      (10, case p_kind when 'P1000' then 2 when 'P500' then 1 when 'P200' then 2 when 'X100' then 1 else 8 end)) t(v, n) loop
+  for v, n in select * from (values (500, case p_kind when 'P2000' then 2 else 0 end),
+      (100, case p_kind when 'P2000' then 7 when 'P1000' then 6 when 'P500' then 2 else 0 end),
+      (50, case p_kind when 'P2000' then 4 when 'P1000' then 6 when 'P500' then 5 when 'P200' then 2 when 'X100' then 1 else 0 end),
+      (20, case p_kind when 'P2000' then 4 when 'P1000' then 4 when 'P500' then 2 when 'P200' then 4 when 'X100' then 2 else 11 end),
+      (10, case p_kind when 'P2000' then 2 when 'P1000' then 2 when 'P500' then 1 when 'P200' then 2 when 'X100' then 1 else 8 end)) t(v, n) loop
     continue when n = 0;
-    insert into coupon_types(event_id, code, kind, name, price) values (p_event, 'R' || v, 'value', 'Food stalls', v) on conflict (event_id, code) do nothing;
+    insert into coupon_types(event_id, code, kind, name, price) values (p_event, 'R' || v, 'value', 'Money coupon', v) on conflict (event_id, code) do nothing;
     select id into tid from coupon_types where event_id = p_event and code = 'R' || v and kind = 'value' and price = v;
     if tid is null then raise exception 'The coupon type R% has another price. Ask an admin to fix it first.', v; end if;
     select coalesce(max(serial),0) into start from coupons where type_id = tid;
@@ -1002,6 +1021,27 @@ begin
         from coupons c join coupon_types t on t.id = c.type_id where c.pack_id = k.id)) order by k.serial) from coupon_packs k where k.id = any(made));
 end $$;
 
+-- Loose money coupons in number order: M100-0001, M100-0002 and so on. The M keeps them apart from the pack coupons, which are R100-....
+create or replace function public.create_money(p_event uuid, p_price int, p_count int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare tid uuid; start int; res jsonb;
+begin
+  if not has_role(p_event, array['manager']) then raise exception 'not allowed'; end if;
+  if p_price is null or p_price not in (500,100,50,20,10) then raise exception 'Choose Rs 10, 20, 50, 100 or 500.'; end if;
+  if p_count is null or p_count not between 1 and 1000 then raise exception 'Print between 1 and 1000 at a time.'; end if;
+  perform pg_advisory_xact_lock(hashtext(p_event::text));
+  insert into coupon_types(event_id, code, kind, name, price) values (p_event, 'M' || p_price, 'value', 'Money coupon', p_price) on conflict (event_id, code) do nothing;
+  select id into tid from coupon_types where event_id = p_event and code = 'M' || p_price and kind = 'value' and price = p_price;
+  if tid is null then raise exception 'The short code M% is used by something else. Ask an admin to fix it first.', p_price; end if;
+  select coalesce(max(serial),0) into start from coupons where type_id = tid;
+  if start + p_count > 9999 then raise exception 'The numbers stop at 9999. Print fewer.'; end if;
+  with made as (insert into coupons(event_id, type_id, serial, label, code, token)
+    select p_event, tid, n, 'M' || p_price || '-' || lpad(n::text, 4, '0'), _code4(), _token() from generate_series(start + 1, start + p_count) n returning serial, label, code, token)
+  select jsonb_agg(jsonb_build_object('label', label, 'number', label || '-' || code, 'price', p_price, 'qr', 'MSE1:M:' || token || ':' || p_price || ':' || label) order by serial) into res from made;
+  perform log_action(p_event, 'create_money', 'M' || p_price, 'ok', jsonb_build_object('count', p_count, 'first', start + 1));
+  return res;
+end $$;
+
 create or replace function public.packs_list(p_event uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
@@ -1013,6 +1053,14 @@ begin
 end $$;
 
 -- ---------- Counter ----------
+-- Before a phone starts on a pile of loose coupons: how many of these numbers exist, and how many are not sold yet.
+create or replace function public.pile_check(p_event uuid, p_price int, p_from int, p_to int)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not has_role(p_event, array['manager','counter']) then raise exception 'not allowed'; end if;
+  return (select jsonb_build_object('total', count(*), 'ready', count(*) filter (where c.status = 'printed')) from coupons c join coupon_types t on t.id = c.type_id
+    where c.event_id = p_event and t.code = 'M' || p_price and t.kind = 'value' and c.serial between p_from and p_to);
+end $$;
 -- Finds the packs, locks them in a fixed order and says what is wrong with them, if anything.
 create or replace function public._packs_ready(p_event uuid, p_codes text[], p_kinds text[], out ids uuid[], out total int, out problem text)
 language plpgsql security definer set search_path = public as $$
@@ -1033,7 +1081,7 @@ begin
   problem := nullif(array_to_string(bad, ' '), '');
 end $$;
 
--- Picks the single food coupons out of a sale and locks them. What is left are packs, or unknown numbers.
+-- Picks the single coupons (food, and loose money) out of a sale and locks them. Loose money may come as its serial number only, like M100-0001. What is left are packs, or unknown numbers.
 create or replace function public._foods_ready(p_event uuid, p_codes text[], out ids uuid[], out total int, out problem text, out rest text[])
 language plpgsql security definer set search_path = public as $$
 declare p text; c coupons; bad text[] := '{}'; missed int := 0;
@@ -1041,7 +1089,11 @@ begin
   ids := '{}'; total := 0; rest := '{}';
   foreach p in array coalesce(p_codes, '{}') loop
     exit when missed >= 5;  -- so one call cannot try thousands of guesses
-    c := _pack_coupon(p_event, p);
+    if p ~ '^M(500|100|50|20|10)-[0-9]{4}$' then
+      select x.* into c from coupons x join coupon_types t on t.id = x.type_id where x.event_id = p_event and x.label = p and t.kind = 'value' and x.pack_id is null;
+      if c.id is null then bad := bad || (p || ' does not exist.'); missed := missed + 1; end if;
+    else c := _pack_coupon(p_event, p); end if;
+    continue when c.id is null and p ~ '^M(500|100|50|20|10)-[0-9]{4}$';
     if c.id is null or c.pack_id is not null then
       rest := rest || p;
       if (_pack(p_event, p)).id is null then missed := missed + 1; end if;
@@ -1052,10 +1104,10 @@ begin
       else ' was already sold at ' || to_char(c.sold_at at time zone 'Asia/Kathmandu', 'FMHH12:MI AM') || '.' end); end if;
   end loop;
   select coalesce(array_agg(x.id), '{}'), coalesce(sum(t.price), 0) into ids, total from coupons x join coupon_types t on t.id = x.type_id where x.id = any(ids) and x.status = 'printed';
-  problem := nullif(array_to_string(bad, ' '), '');
+  select nullif(string_agg(x, ' ' order by x), '') into problem from unnest(bad) x;
 end $$;
 
--- Sells food coupons and packs. p_sale: made once on the device for each sale, so sending it again never charges twice. p_at: when a sale saved without internet was made.
+-- Sells food coupons, loose money coupons and packs. p_sale: made once on the device for each sale, so sending it again never charges twice. p_at: when a sale saved without internet was made.
 -- In such a late sale the coupons are already with the visitors: the good ones count, and the rest come back as a warning.
 create or replace function public.pack_sell(p_event uuid, p_codes text[], p_method text, p_sale uuid, p_at timestamptz default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1069,12 +1121,15 @@ begin
   if done.id is not null then return jsonb_build_object('result','ok','total', done.total, 'count', done.coupon_count, 'method', done.method); end if;
   perform _guess_guard(p_event);
   select * into f from _foods_ready(p_event, p_codes);
-  select * into r from _packs_ready(p_event, f.rest, array['P1000','P500','P200','X100']);
+  select * into r from _packs_ready(p_event, f.rest, array['P2000','P1000','P500','P200','X100']);
   trouble := nullif(concat_ws(' ', f.problem, r.problem), '');
   if p_at is not null and r.problem is not null then
-    select coalesce(array_agg(id), '{}'), coalesce(sum(amount), 0) into r.ids, r.total from coupon_packs where id = any(r.ids) and status = 'printed' and kind in ('P1000','P500','P200','X100');
+    select coalesce(array_agg(id), '{}'), coalesce(sum(amount), 0) into r.ids, r.total from coupon_packs where id = any(r.ids) and status = 'printed' and kind in ('P2000','P1000','P500','P200','X100');
   end if;
-  if trouble is not null and (p_at is null or cardinality(r.ids || f.ids) = 0) then return jsonb_build_object('result','error','message', trouble); end if;
+  if trouble is not null and (p_at is null or cardinality(r.ids || f.ids) = 0) then
+    n := cardinality(string_to_array(trouble, '. '));  -- a long list is cut on the screen only: a late sale names them all
+    return jsonb_build_object('result','error','message', case when n > 5 then array_to_string((string_to_array(trouble, '. '))[1:5], '. ') || format('. And %s more.', n - 5) else trouble end);
+  end if;
   if cardinality(r.ids || f.ids) = 0 then return jsonb_build_object('result','error','message','No coupons to sell.'); end if;
   r.total := r.total + f.total;
   insert into coupon_sales(id, event_id, sold_by, method, total, coupon_count, created_at) values (p_sale, p_event, auth.uid(), p_method, r.total, 0, at_time);
@@ -1105,10 +1160,10 @@ begin
   return jsonb_build_object('result','unknown','message','Unknown number. It may be fake.');
 end $$;
 
--- Takes coupons back. With packs it is an exchange of the same value, without packs it is a cash refund of at most Rs 500.
+-- Takes coupons back. With packs or loose money coupons in p_packs it is an exchange of the same value, without packs it is a cash refund of at most Rs 500.
 create or replace function public.coupon_return(p_event uuid, p_coupons text[], p_packs text[], p_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare done coupon_returns; p text; c coupons; ids uuid[] := '{}'; bad text[] := '{}'; tot int := 0; n int; swap boolean := cardinality(coalesce(p_packs,'{}')) > 0; r record;
+declare done coupon_returns; p text; c coupons; ids uuid[] := '{}'; bad text[] := '{}'; tot int := 0; n int; swap boolean := cardinality(coalesce(p_packs,'{}')) > 0; r record; f record; gave text;
 begin
   if not has_role(p_event, array['manager','counter']) then raise exception 'not allowed'; end if;
   if p_id is null then raise exception 'The refund has no number.'; end if;
@@ -1130,25 +1185,34 @@ begin
   if n = 0 then return jsonb_build_object('result','error','message','No coupons to take back.'); end if;
   select sum(t.price) into tot from coupons x join coupon_types t on t.id = x.type_id where x.id = any(ids);
   if swap then
-    select * into r from _packs_ready(p_event, p_packs, array['P1000','P500','P200','X100']);
-    if r.problem is not null then return jsonb_build_object('result','error','message', r.problem); end if;
-    if r.total <> tot then return jsonb_build_object('result','error','message', format('The returned coupons are Rs %s, but the packs are Rs %s. They must be the same.', tot, r.total)); end if;
+    select * into f from _foods_ready(p_event, p_packs);
+    select * into r from _packs_ready(p_event, f.rest, array['P2000','P1000','P500','P200','X100']);
+    if coalesce(f.problem, r.problem) is not null then return jsonb_build_object('result','error','message', concat_ws(' ', f.problem, r.problem)); end if;
+    if exists (select 1 from coupons x join coupon_types t on t.id = x.type_id where x.id = any(f.ids) and t.kind = 'item') then return jsonb_build_object('result','error','message','A food coupon cannot be given in an exchange. Refund, then sell it.'); end if;
+    if r.total + f.total <> tot then return jsonb_build_object('result','error','message', format('The returned coupons are Rs %s, but the new ones are Rs %s. They must be the same.', tot, r.total + f.total)); end if;
   elsif tot > 500 then return jsonb_build_object('result','error','message','A refund can be at most Rs 500 for each person.');
   end if;
   insert into coupon_returns(id, event_id, kind, total, coupon_count, done_by) values (p_id, p_event, case when swap then 'exchange' else 'refund' end, tot, n, auth.uid());
   update coupons set status = 'returned', return_id = p_id where id = any(ids);
   if swap then
     update coupon_packs set status = 'active', reason = 'exchange', return_id = p_id, active_by = auth.uid(), active_at = now() where id = any(r.ids);
-    update coupons set status = 'sold', sold_by = auth.uid(), sold_at = now() where pack_id = any(r.ids);
+    update coupons set status = 'sold', sold_by = auth.uid(), sold_at = now() where pack_id = any(r.ids) or id = any(f.ids);
+    select string_agg(label, ' ' order by label) into gave from coupons where id = any(f.ids);
   else
     -- Money going out: a sale below zero, so every total already counts it.
     insert into coupon_sales(id, event_id, sold_by, method, total, coupon_count) values (p_id, p_event, auth.uid(), 'cash', -tot, 0);
   end if;
-  perform log_action(p_event, case when swap then 'coupon_exchange' else 'coupon_refund' end, p_id::text, 'ok', jsonb_build_object('total', tot, 'count', n));
+  perform log_action(p_event, case when swap then 'coupon_exchange' else 'coupon_refund' end, p_id::text, 'ok', jsonb_strip_nulls(jsonb_build_object('total', tot, 'count', n, 'gave', gave)));
   return jsonb_build_object('result','ok','kind', case when swap then 'exchange' else 'refund' end, 'total', tot, 'count', n);
 end $$;
 
 -- ---------- Stalls ----------
+-- Were any money coupons given out? Trays matter only then.
+create or replace function public._money_out(p_event uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from coupon_packs where event_id = p_event and status = 'active')
+    or exists (select 1 from coupons c join coupon_types t on t.id = c.type_id where c.event_id = p_event and t.kind = 'value' and c.pack_id is null and c.status in ('sold','used','returned'))
+$$;
 create or replace function public._stall_open(p_event uuid, p_vendor uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare v vendors;
@@ -1221,6 +1285,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('tray' || p_vendor::text || b));
   if b = '' then raise exception 'Enter the tray number, like 1.'; end if;
   if p_n10 is null or p_n20 is null or p_n10 not between 0 and 5000 or p_n20 not between 0 and 5000 then raise exception 'Enter how many Rs 10 and Rs 20 coupons there are. Use 0 for none.'; end if;
+  if p_n10 + p_n20 > 0 and not _money_out(p_event) then raise exception 'No money coupons were given out, so there is nothing to count in a tray.'; end if;
   -- Two people may count at once: a tray number that exists is only changed on purpose. The same save sent twice is fine.
   if not coalesce(p_replace, false) and exists (select 1 from stall_trays where vendor_id = p_vendor and box = b and (n10, n20, counted_by) is distinct from (p_n10, p_n20, auth.uid())) then
     raise exception 'Tray % is already counted. Use Change next to it, or another tray number.', b;
@@ -1240,7 +1305,7 @@ begin
   perform _guess_guard(p_event);
   k := _pack(p_event, p_code);
   if k.reason = 'change' and k.vendor_id = p_vendor and k.active_by = auth.uid() then return jsonb_build_object('result','ok','label', k.label, 'total', k.amount, 'again', true); end if;
-  if k.kind in ('P1000','P500','P200','X100') then return jsonb_build_object('result','error','message', k.label || ' is not a change pack.'); end if;
+  if k.kind in ('P2000','P1000','P500','P200','X100') then return jsonb_build_object('result','error','message', k.label || ' is not a change pack.'); end if;
   select * into r from _packs_ready(p_event, array[p_code], array['C300']);
   if r.problem is not null then return jsonb_build_object('result','error','message', r.problem); end if;
   update coupon_packs set status = 'active', reason = 'change', vendor_id = p_vendor, active_by = auth.uid(), active_at = now() where id = any(r.ids);
@@ -1306,12 +1371,12 @@ end $$;
 -- The stalls to count. Only managers see the money.
 create or replace function public.stall_list(p_event uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare mgr boolean := has_role(p_event, array['manager']);
+declare mgr boolean := has_role(p_event, array['manager']); money_out boolean := _money_out(p_event);
 begin
   if not has_role(p_event, array['manager','counter']) then raise exception 'not allowed'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'name', v.name, 'paid', v.paid_at is not null, 'coupons', m.coupons,
       'foods', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'n', n) order by lower(name)) from (select t.name, count(*) n from coupons c join coupon_types t on t.id = c.type_id where c.used_vendor_id = v.id and c.status = 'used' and t.kind = 'item' group by t.id) f), '[]'::jsonb),
-      'money', exists (select 1 from coupon_packs where event_id = p_event and status = 'active'),  -- trays matter only when money coupons were given out
+      'money', money_out,  -- trays matter only when money coupons were given out
       'trays', coalesce((select jsonb_agg(jsonb_build_object('box', box, 'n10', n10, 'n20', n20) order by box) from stall_trays where vendor_id = v.id), '[]'::jsonb))
     || case when mgr then to_jsonb(m) - 'trays' || jsonb_build_object('share_percent', v.share_percent, 'paid_amount', v.paid_amount, 'tray_missing', m.change > 0 and m.trays = 0,
       'copy_list', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'amount', amount, 'note', note) order by approved_at) from stall_copies where vendor_id = v.id and amount > 0), '[]'::jsonb)) else '{}'::jsonb end
@@ -1340,7 +1405,8 @@ begin
     'counters', coalesce((select jsonb_agg(jsonb_build_object('counter', coalesce(nullif(r.label,''), nullif(p.full_name,''), p.email),
         'cash', s.cash, 'esewa', s.esewa, 'other', s.other, 'total', s.cash + s.esewa + s.other, 'sales', s.n, 'refunds', s.refunds,
         'packs', (select count(*) from coupon_packs k where k.event_id = p_event and k.active_by = s.who and k.reason = 'sale'),
-        'foods', (select count(*) from coupons c where c.event_id = p_event and c.sold_by = s.who and c.sale_id is not null and c.pack_id is null),
+        'foods', (select count(*) from coupons c join coupon_types t on t.id = c.type_id where c.event_id = p_event and c.sold_by = s.who and c.sale_id is not null and c.pack_id is null and t.kind = 'item'),
+        'money', (select count(*) from coupons c join coupon_types t on t.id = c.type_id where c.event_id = p_event and c.sold_by = s.who and c.sale_id is not null and c.pack_id is null and t.kind = 'value'),
         'returned', (select coalesce(sum(coupon_count),0) from coupon_returns x where x.event_id = p_event and x.done_by = s.who)))
       from (select who, count(*) filter (where total > 0) n, coalesce(sum(total) filter (where method='cash'),0) cash, coalesce(-sum(total) filter (where total < 0),0) refunds,
               coalesce(sum(total) filter (where method='esewa'),0) esewa, coalesce(sum(total) filter (where method='other'),0) other
@@ -1351,14 +1417,14 @@ begin
 end $$;
 
 -- Only signed-in users may call the app functions, and nobody the helpers.
-revoke execute on function public.create_packs(uuid,text,int), public.packs_list(uuid), public.pack_sell(uuid,text[],text,uuid,timestamptz), public.pack_look(uuid,text),
+revoke execute on function public.create_packs(uuid,text,int), public.create_money(uuid,int,int), public.pile_check(uuid,int,int,int), public.packs_list(uuid), public.pack_sell(uuid,text[],text,uuid,timestamptz), public.pack_look(uuid,text),
   public.coupon_return(uuid,text[],text[],uuid), public.stall_accept(uuid,text,uuid), public.stall_count(uuid,uuid,text,uuid), public.stall_tray(uuid,uuid,text,int,int,boolean),
   public.stall_change(uuid,uuid,text), public.stall_copy(uuid,uuid,uuid,int,text), public.stall_pay(uuid,uuid,int,boolean), public.stall_list(uuid), public.coupon_report(uuid) from public, anon;
-grant execute on function public.create_packs(uuid,text,int), public.packs_list(uuid), public.pack_sell(uuid,text[],text,uuid,timestamptz), public.pack_look(uuid,text),
+grant execute on function public.create_packs(uuid,text,int), public.create_money(uuid,int,int), public.pile_check(uuid,int,int,int), public.packs_list(uuid), public.pack_sell(uuid,text[],text,uuid,timestamptz), public.pack_look(uuid,text),
   public.coupon_return(uuid,text[],text[],uuid), public.stall_accept(uuid,text,uuid), public.stall_count(uuid,uuid,text,uuid), public.stall_tray(uuid,uuid,text,int,int,boolean),
   public.stall_change(uuid,uuid,text), public.stall_copy(uuid,uuid,uuid,int,text), public.stall_pay(uuid,uuid,int,boolean), public.stall_list(uuid), public.coupon_report(uuid) to authenticated;
 revoke execute on function public._code4(), public._token(), public._typed(text), public._pack_coupon(uuid,text), public._pack(uuid,text), public._guess_guard(uuid), public._wrong(uuid,text),
-  public._packs_ready(uuid,text[],text[]), public._foods_ready(uuid,text[]), public._stall_open(uuid,uuid), public._use_coupon(uuid,uuid,text,uuid), public._stall_money(uuid) from public, anon, authenticated;
+  public._packs_ready(uuid,text[],text[]), public._foods_ready(uuid,text[]), public._money_out(uuid), public._stall_open(uuid,uuid), public._use_coupon(uuid,uuid,text,uuid), public._stall_money(uuid) from public, anon, authenticated;
 
 -- Makerspace tours: booking at the registration desk, two guides taking turns, a lead who watches over them. Run after 001, 002 and 004. Safe to run again.
 
@@ -1458,7 +1524,10 @@ begin
     if not has_role(p_event, array['manager','desk']) then raise exception 'not allowed'; end if;
     select * into a from attendees where id = p_attendee and event_id = p_event;
   elsif p_code like 'MSE1:%' then select * into a from attendees where token = _qr_token(p_code, 'T') and event_id = p_event;
-  else select * into a from attendees where event_id = p_event and ticket_no = upper(trim(coalesce(p_code,'')));
+  else
+    perform _guess_guard(p_event);
+    select * into a from attendees where event_id = p_event and ticket_no = upper(trim(coalesce(p_code,'')));
+    if a.id is null then perform _wrong(p_event, coalesce(p_code,'')); end if;
   end if;
   if a.id is null then return jsonb_build_object('result','error','message','Ticket not found.'); end if;
   if a.status = 'void' then return jsonb_build_object('result','error','message','This ticket was cancelled.'); end if;

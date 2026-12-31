@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-bX4dVkd45kDC6xFSpom3WyBi0DUQ+AAWcvrD2oJhDi0='; style-src 'sha256-07uGIpfSdF0XnOSXJ2Gb4/WlB7MxiqZvo+KA6jqAv64='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-Y9UbNGn7S42twaAT2qqB0LG+FxJ30AKowETyJ+E0xp4='; style-src 'sha256-07uGIpfSdF0XnOSXJ2Gb4/WlB7MxiqZvo+KA6jqAv64='; connect-src https://btyebjgsythiioatplts.supabase.co; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -10780,14 +10780,14 @@ function couponOverview(box) {
   box.append(head('Coupons', 'Food, and money coupons for merch and activities')); const list = h('div'); box.append(list);
   every(15000, async (on) => {
     try {
-      const [r, packs] = await Promise.all([inEvent('coupon_report'), inEvent('packs_list')]); if (!on()) return;
-      const names = { P2000: 'Rs 2,000 packs', P1000: 'Rs 1,000 packs', P500: 'Rs 500 packs', P200: 'Rs 200 packs', X100: 'Rs 100 packs', C300: 'Stall change, Rs 300' };
+      const [r, all] = await Promise.all([inEvent('coupon_report'), inEvent('packs_list')]), packs = all.filter((p) => p.kind === 'C300' || p.left < p.printed); if (!on()) return; // old packs show only once one is given out
+      const names = { P2000: 'Rs 2,000 packs', P1000: 'Rs 1,000 packs', P500: 'Rs 500 packs', P200: 'Rs 200 packs', X100: 'Rs 100 packs', C300: 'Rs 300 change sheets' };
       const foods = (r.types || []).filter((x) => x.kind === 'item'), loose = (r.types || []).filter((x) => x.kind === 'value' && /^M\d+$/.test(x.code)).sort((a, b) => b.price - a.price), low = (n) => n < 10 && h('span', { className: 'pill no' }, n ? 'Running low' : 'None left');
       show(list, h('h2', {}, 'Food'), ...(foods.length ? foods.map((x) => lineCard(x.name, [`${rs(x.price)} at ${x.vendor}`, `${x.left} left of ${x.printed}, sold ${x.sold}, used ${x.used}${x.returned ? `, refunded ${x.returned}` : ''}`], low(x.left))) : [h('p', { className: 'soft' }, 'No food coupons yet. Add them on the coupon print page.')]),
         h('h2', {}, 'Counters'), ...(r.counters.length ? r.counters.map((x) => lineCard(x.counter, [`Cash ${rs(x.cash)} (refunds ${rs(x.refunds)} taken off)`, `eSewa ${rs(x.esewa)}`, `${x.foods} food coupons sold${x.money ? `, ${x.money} money coupons sold` : ''}${x.packs ? `, ${x.packs} packs sold` : ''}, ${x.returned} refunded`])) : [h('p', { className: 'soft' }, 'No sales yet.')]),
         h('h2', {}, 'Stalls'), ...(r.vendors.length ? r.vendors.map((x) => lineCard(x.vendor, [`Sales ${rs(x.gross)}, our share ${rs(x.makerspace_share)}`, `Pay the stall ${rs(x.payout)}`, x.tray_missing && 'Tray not counted yet'], h('span', { className: 'pill' + (x.paid ? ' in' : '') }, x.paid ? 'Paid' : 'Open'))) : [h('p', { className: 'soft' }, 'No stalls yet.')]),
         loose.length > 0 && h('h2', {}, 'Money coupons'), ...loose.map((x) => lineCard(rs(x.price), `${x.left} left of ${x.printed}, sold ${x.sold}${x.returned ? `, returned ${x.returned}` : ''}`, low(x.left))),
-        packs.length > 0 && h('h2', {}, 'Money packs'), ...packs.map((p) => lineCard(names[p.kind], `${p.left} left of ${p.printed}`, low(p.left))));
+        packs.length > 0 && h('h2', {}, 'Stall change'), ...packs.map((p) => lineCard(names[p.kind], `${p.left} left of ${p.printed}`)));
     } catch (e) { if (on()) show(list, h('p', { className: 'bad' }, e.message)); }
   });
 }

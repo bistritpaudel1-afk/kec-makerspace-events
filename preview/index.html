@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-Y6ei2Hyhzw2PJGTXWBoJWmYWHpuuxgHGT9S57f9zcN8=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-KUuv+SVIwfNSKs6ZSMHlmZplPOhUgOFP0xtdCmDcqdc='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-6PlP+F2ksDheJoLEDALa20B+4IY+7jW6L0fKuGIPLlo=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-7eyw+KaCHsssy5MQ/t0Hdhlzk+7qXZLpLbFngOEaySc='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -63,7 +63,7 @@ nav button { flex: 1; min-width: 0; border: 0; background: none; padding: 2px 0;
 dialog { border: 0; border-radius: 22px; padding: 0; width: min(94vw, 520px); max-height: 88dvh; color: inherit; } dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: #0009; }
 dialog > div { padding: 18px 20px; } dialog .body { overflow-y: auto; padding-top: 0; padding-bottom: 4px; } dialog h2 { margin: 0; } dialog .body h2 { margin-top: 18px; } dialog .foot button.main { width: auto; } dialog .foot { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 a.call { flex: none; display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border-radius: 14px; background: var(--hue); color: #fff; font-weight: 700; text-decoration: none; margin-top: 6px; }
-.col { display: flex; flex-direction: column; } .sum { padding: 8px 2px; border-bottom: 1px solid var(--seg); } .card.wrap { flex-wrap: wrap; } .card.wrap .grow { min-width: 130px; }
+.strong { font-weight: 700; } .mix { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin-bottom: 12px; } .goal { min-height: 48px; } .goal p { margin: 0; } summary { padding: 12px 2px; font-weight: 700; cursor: pointer; } .col { display: flex; flex-direction: column; } .sum { padding: 8px 2px; border-bottom: 1px solid var(--seg); } .card.wrap { flex-wrap: wrap; } .card.wrap .grow { min-width: 130px; }
 #paper { display: none; }
 @media print { #app, dialog, #result { display: none !important; } html, body { height: auto; background: #fff; } #paper { display: block; } #paper section { break-inside: avoid; padding: 6mm 10mm; } #paper h1 { color: #000; } #paper table { width: 100%; border-collapse: collapse; } #paper th, #paper td { border: 1px solid #000; padding: 1.6mm 3mm; text-align: left; height: 8.6mm; } #paper td:first-child { width: 10mm; } #paper td:nth-child(3) { width: 40mm; } #paper td:last-child { width: 20mm; } }
 #demo { display: flex; gap: 10px; align-items: center; background: #1d1b18; color: #fff; padding: 6px 12px; font-size: 14px; } #demo button { min-height: 44px; padding: 4px 12px; font-size: 14px; }
@@ -10557,10 +10557,10 @@ function readPack(code) {
   const q = /^MSE1:P:[\w-]+:(\d+):([PXC]\d+-\d+)$/.exec(code); if (q) return { code, label: q[2], price: Number(q[1]) };
   const t = /^([PXC](?:2000|1000|500|300|200|100))(\d{4,5})[A-Z0-9]{4}$/.exec(code.toUpperCase().replace(/[^A-Z0-9]/g, '')); return t && !code.startsWith('MSE1:') ? { code, label: t[1] + '-' + t[2], price: Number(t[1].slice(1)) } : null;
 }
-/** Reads a loose money coupon, scanned or typed: its value and its serial number. */
+/** Reads a scanned loose money coupon without internet. A typed number goes to the server, which also checks its last four letters. */
 function readLoose(code) {
-  const m = /^MSE1:M:[\w-]+:(\d+):M\1-(\d{4})$/.exec(code) || (!code.startsWith('MSE1:') && /^M(500|100|50|20|10)(\d{4})(?:[A-Z0-9]{4})?$/.exec(code.toUpperCase().replace(/[^A-Z0-9]/g, '')));
-  return m ? { v: Number(m[1]), n: Number(m[2]) } : null;
+  const m = /^MSE1:M:[\w-]+:(500|100|50|20|10):(M\1-\d{4})$/.exec(code);
+  return m ? { code, label: m[2], price: Number(m[1]), v: Number(m[1]) } : null;
 }
 const rs = (n) => 'Rs ' + Number(n).toLocaleString('en-US');
 const lineCard = (a, b, ...more) => h('div', { className: 'card' }, h('div', { className: 'grow' }, h('b', {}, a), [b].flat().filter(Boolean).map((x) => h('span', { className: 'soft' }, x))), ...more);
@@ -10572,7 +10572,7 @@ const packSales = {
   waiting() { return keep.get(this.key(), {}); }, problems() { return keep.get(this.bad(), []); },
   mine() { return Object.entries(this.waiting()).filter(([, s]) => s.user === me?.user_id); },
   drop(id) { const w = this.waiting(); delete w[id]; keep.set(this.key(), w); strand(); },
-  save(cart, method) { const id = uuid(), w = this.waiting(); w[id] = { user: me.user_id, who: me.full_name || me.email, codes: cart.flatMap((c) => c.codes || c.code), labels: cart.map((c) => c.label), total: cart.reduce((n, c) => n + c.price, 0), method, at: new Date().toISOString() }; keep.set(this.key(), w); return id; },
+  save(cart, method) { const id = uuid(), w = this.waiting(); w[id] = { user: me.user_id, who: me.full_name || me.email, codes: cart.map((c) => c.code), labels: cart.map((c) => c.label), total: cart.reduce((n, c) => n + c.price, 0), method, at: new Date().toISOString() }; keep.set(this.key(), w); return id; },
   post: (id, s, late) => inEvent('pack_sell', { p_codes: s.codes, p_method: s.method, p_sale: id, p_at: late ? s.at : null }, 7000),
   async send() {
     if (!ev || !session || this.sending || !canSell()) return;
@@ -10590,8 +10590,8 @@ const packSales = {
 };
 const canSell = () => !!ev && ['admin', 'manager', 'counter'].includes(ev.role);
 
-/** "2 Veg Momo, 1 Tea" */
-const tally = (l) => { const n = new Map(); for (const c of l) n.set(c.name || c.label, (n.get(c.name || c.label) || 0) + 1); return [...n].map(([k, v]) => (l.some((c) => c.name === k) ? v + ' ' : '') + k).join(', '); };
+/** "2 Veg Momo, 6 × Rs 100" */
+const tally = (l) => { const n = new Map(); for (const c of l) { const k = c.name ? ' ' + c.name : c.v ? ' × Rs ' + c.v : c.label; n.set(k, (n.get(k) || 0) + 1); } return [...n].map(([k, v]) => (k[0] === ' ' ? v + k : k)).join(', '); };
 /** What is inside each money pack: how many of Rs 500, 100, 50, 20 and 10. The same as create_packs in the database. Loose coupons are given in the same mix. */
 const PACKS = { P2000: [2, 7, 4, 4, 2], P1000: [0, 6, 6, 4, 2], P500: [0, 2, 5, 2, 1], P200: [0, 0, 2, 4, 2], X100: [0, 0, 1, 2, 1] }, MONEY = [500, 100, 50, 20, 10];
 /** The fewest packs that make an amount in steps of Rs 100. */
@@ -10599,123 +10599,77 @@ const packsFor = (amount) => Object.keys(PACKS).flatMap((k) => { const v = Numbe
 const inside = (packs) => packs.reduce((sum, k) => sum.map((n, i) => n + PACKS[k][i]), [0, 0, 0, 0, 0]);
 const worth = (mix) => mix.reduce((t, n, i) => t + n * MONEY[i], 0);
 
-// The piles of loose money coupons at this phone: for each value a list of [next number, last number].
-const inPile = (piles, v) => (piles[v] || []).reduce((t, [a, b]) => t + b - a + 1, 0);
-/** The usual mix for an amount, changed where a pile is too small. It stays below the amount only when the piles cannot make it. */
-function mixFor(amount, stock) {
-  const mix = inside(packsFor(amount)).map((n, i) => Math.min(n, stock[i])); let left = amount - worth(mix);
-  MONEY.forEach((v, i) => { const n = Math.min(stock[i] - mix[i], Math.floor(left / v)); mix[i] += n; left -= n * v; });
-  if (!left) return mix;
-  const dead = new Set(), find = (i, rest) => { // the exact mix closest to that one, for example when the Rs 10 are finished
-    if (!rest) return MONEY.slice(i).map(() => 0); if (i === MONEY.length || dead.has(i + ':' + rest)) return null;
-    const most = Math.min(stock[i], Math.floor(rest / MONEY[i])), tries = Array.from({ length: most + 1 }, (_, n) => n).sort((x, y) => Math.abs(x - mix[i]) - Math.abs(y - mix[i]));
-    for (const n of tries) { const more = find(i + 1, rest - n * MONEY[i]); if (more) return [n, ...more]; }
+/** How many money coupons of each value are in a list. */
+const counts = (l) => MONEY.map((v) => l.filter((c) => c.v === v).length);
+const MOST = 10000; // Rs in one sale, about 180 scans
+/** What is still to scan for an amount: the usual mix with no Rs 500, less what was scanned. If other coupons were scanned instead, the rest changes and the small ones stay for change. */
+function toGive(amount, got) {
+  const usual = inside(packsFor(amount)); usual[1] += 5 * usual[0]; usual[0] = 0;
+  const base = usual.map((n, i) => Math.max(0, n - got[i])), dead = new Set(), find = (i, rest) => { // from the Rs 10 up, so the big coupons take up the difference
+    if (!rest) return MONEY.map(() => 0); if (!i || dead.has(i + ':' + rest)) return null;
+    const tries = Array.from({ length: Math.floor(rest / MONEY[i]) + 1 }, (_, n) => n).sort((x, y) => Math.abs(x - base[i]) - Math.abs(y - base[i]));
+    for (const n of tries) { const more = find(i - 1, rest - n * MONEY[i]); if (more) { more[i] = n; return more; } }
     dead.add(i + ':' + rest); return null;
   };
-  return find(0, amount) || mix;
+  return find(MONEY.length - 1, Math.max(0, amount - worth(got))) || MONEY.map(() => 0);
 }
-const serial = (v, a, b = a) => `M${v}-${String(a).padStart(4, '0')}${b > a ? ' to ' + String(b).padStart(4, '0') : ''}`;
-/** Takes the next numbers from the piles. Gives what to hand over, and the piles as they are afterwards. */
-function takeFrom(piles, mix) {
-  const items = [], rest = {};
-  MONEY.forEach((v, i) => { let n = mix[i]; rest[v] = [];
-    for (const [a, b] of piles[v] || []) { const k = Math.min(n, b - a + 1); n -= k; if (k) items.push({ label: serial(v, a, a + k - 1), price: k * v, v, a, n: k, codes: Array.from({ length: k }, (_, j) => serial(v, a + j)) }); if (a + k <= b) rest[v].push([a + k, b]); } });
-  return { items, rest };
-}
-/** Adds a new pile. An older pile keeps the numbers that are not in the new one. */
-const addPile = (piles, v, a, b) => ({ ...piles, [v]: [...(piles[v] || []).flatMap(([x, y]) => [[x, Math.min(y, a - 1)], [Math.max(x, b + 1), y]].filter(([s, e]) => s <= e)), [a, b]] });
-/** Puts numbers back on top of the piles after a sale or swap was refused. Anything else that changed meanwhile stays. */
-function putBack(piles, items) {
-  const all = { ...piles };
-  for (const c of [...items].reverse()) { const l = [...(all[c.v] || [])], end = c.a + c.n - 1; if (l[0]?.[0] === end + 1) l[0] = [c.a, l[0][1]]; else l.unshift([c.a, end]); all[c.v] = l; }
-  return all;
-}
-const myPiles = { get: () => keep.get('piles:' + ev.id, {}), set: (p) => keep.set('piles:' + ev.id, p), stock() { const p = this.get(); return MONEY.map((v) => inPile(p, v)); } };
+/** One line for each value: how many to give, and how many of them are scanned. */
+const mixLines = (amount, got) => { const more = toGive(amount, got); return h('div', { className: 'mix' }, MONEY.map((v, i) => got[i] + more[i] > 0 && h('div', { className: 'row sum' }, h('span', { className: 'grow' }, `${got[i] + more[i]} × Rs ${v}`), h('b', {}, more[i] ? `${got[i]} of ${got[i] + more[i]}` : '✓')))); };
 function sellPacks(box) {
   const store = 'packs:' + ev.id, cart = tabStore.get(store, []), msg = h('p', { className: 'bad', role: 'alert' }), checking = new Set(), list = h('div', { className: 'grow' }), foot = h('div', { className: 'pay' }), info = h('div'), mine = h('p', { className: 'soft' });
-  let method = 'cash', want = tabStore.get('want:' + store, 0), mix = null, first = null, shown = ''; const pilesBox = h('div'), pileNote = h('div', { role: 'status' }), plan = h('div', { role: 'status' }), [wantLabel, wantBox] = input('Money coupons: amount in Rs', want || '', { inputMode: 'numeric', maxLength: 9, placeholder: 'For example 1000' });
-  const ask = (n) => { want = n; mix = null; wantBox.value = n || ''; draw(); }, missing = () => want - cart.reduce((n, c) => n + (c.name ? 0 : c.price), 0), ready = () => Number.isInteger(want) && want % 100 === 0 && missing() > 0, giving = () => (ready() ? (mix ||= mixFor(missing(), myPiles.stock())) : [0, 0, 0, 0, 0]), blocked = () => want !== 0 && missing() - worth(giving()) !== 0; // food coupons are not part of the amount
-  wantBox.oninput = () => { const t = wantBox.value.replace(/[,\s]/g, ''); want = /^\d*$/.test(t) ? Number(t) : NaN; mix = null; draw(); };
+  let method = 'cash', want = tabStore.get('want:' + store, 0), open = false; const plan = h('div'), say = h('p', { role: 'status' }), change = h('button', { onclick: () => { open = true; draw(); wantBox.focus(); } }, 'Change'), goal = h('div', { className: 'row goal' }, h('div', { className: 'grow' }, say), change), amount = h('div'), loose = h('div'), fold = h('details', {}, h('summary', {}), loose), [wantLabel, wantBox] = input('Money coupons: amount in Rs', want || '', { inputMode: 'numeric', maxLength: 9, placeholder: 'For example 1000' });
+  const ask = (n) => { want = n; open = false; wantBox.value = n || ''; draw(); }, sum = (l) => l.reduce((n, c) => n + c.price, 0), fits = () => Number.isInteger(want) && want % 100 === 0 && want <= MOST, missing = () => want - sum(cart.filter((c) => !c.name)), blocked = () => want !== 0 && (!fits() || missing() !== 0); // food coupons are not part of the amount
+  wantBox.oninput = () => { const t = wantBox.value.replace(/[,\s]/g, ''); want = /^\d*$/.test(t) ? Number(t) : NaN; open = true; draw(); };
+  wantBox.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); /* or it would press Change too */ open = false; draw(); if (amount.hidden) change.focus(); } }; amount.addEventListener('focusout', () => setTimeout(() => { if (open && !amount.contains(document.activeElement)) { open = false; draw(); } }, 250)); // later, so a tap on an amount below still lands
   const drawPlan = () => {
-    const left = missing(), piles = myPiles.get(), stock = myPiles.stock(), now = giving(), short = left - worth(now), items = takeFrom(piles, now).items; shown = items.map((c) => c.label).join();
-    if (want === 0) return show(plan);
-    if (!(want % 100 === 0)) return show(plan, h('p', { className: 'bad' }, 'Enter an amount in steps of Rs 100, like 1000.'));
-    if (left < 0) return show(plan, h('p', { className: 'bad' }, `${rs(-left)} too much. Remove a pack.`));
-    if (left && !stock.some(Boolean)) return show(plan, h('p', { className: 'bad' }, 'This phone has no piles yet.'));
-    const step = (i, by) => h('button', { disabled: busy || now[i] + by < 0 || now[i] + by > stock[i], 'aria-label': `${by > 0 ? 'One more' : 'One less'} Rs ${MONEY[i]}`, onclick: () => { mix = [...now]; mix[i] += by; draw(); plan.querySelector(`[aria-label="${by > 0 ? 'One more' : 'One less'} Rs ${MONEY[i]}"]`)?.focus(); } }, by > 0 ? '+' : '−');
-    show(plan, left > 0 && h('p', {}, h('b', {}, 'Count out these coupons. The top number must match.')),
-      left > 0 && MONEY.map((v, i) => (stock[i] || now[i]) && lineCard(`${now[i]} × Rs ${v}`, items.filter((x) => x.v === v).map((x) => x.label), step(i, -1), step(i, 1))),
-      short ? h('p', { className: 'bad' }, short > 0 ? `${rs(short)} still missing. Add more with +, or add a pile.` : `${rs(-short)} too much. Take some off with −.`) : h('p', {}, h('b', {}, `✓ ${rs(want)} is ready. Take the payment.`)));
+    const left = missing(), packs = sum(cart.filter((c) => !c.name && !c.v)), tell = (t, bad) => { say.className = bad ? 'bad' : 'strong'; if (say.textContent !== t) say.textContent = t; };
+    show(plan, want > 0 && fits() && left >= 0 && mixLines(want - packs, counts(cart)));
+    amount.hidden = want > 0 && fits() && !open; change.hidden = !amount.hidden; goal.hidden = want === 0; // the amount folds away, so the whole camera is in view while scanning
+    if (want === 0) tell(''); else if (!fits()) tell(`Enter an amount in steps of Rs 100, up to ${rs(MOST)}.`, true);
+    else if (left < 0) tell(`${rs(-left)} too much. Remove a coupon from the list.`, true); else tell(left ? `Scan ${rs(left)} more.` : `✓ ${rs(want)} is ready. Take the payment.`);
   };
-  const drawPiles = () => {
-    const piles = myPiles.get(), stock = myPiles.stock();
-    show(pileNote, first ? [h('p', {}, h('b', {}, `Rs ${first.v}: the first is ${serial(first.v, first.n)}. Now scan the last coupon of this pile.`)), h('div', { className: 'chips' }, h('button', { onclick: () => { first = null; msg.textContent = ''; draw(); } }, 'Cancel this pile'), h('button', { onclick: () => pileScan(first, true) }, 'It is only one coupon'))]
-      : !stock.some(Boolean) && h('p', { className: 'soft' }, 'To sell money coupons, first add your piles: scan the first coupon of a pile, then its last one.'));
-    show(pilesBox, h('h2', {}, 'My piles'),
-      h('p', { className: 'soft' }, stock.some(Boolean) ? 'If a pile does not match, scan its top coupon. For a new pile, scan its first coupon.' : 'No piles on this phone yet.'),
-      MONEY.map((v, i) => stock[i] > 0 && lineCard(`Rs ${v}: ${stock[i]} left`, piles[v].map(([a, b]) => serial(v, a, b)), stock[i] < 10 && h('span', { className: 'pill low' }, 'Running low'), h('button', { disabled: busy, 'aria-label': `Remove the Rs ${v} pile`, onclick: () => { const d = dialog(`Remove the Rs ${v} pile from this phone?`, [h('p', {}, 'The coupons stay unsold. You can add the pile again by scanning it.')], closeButton('Cancel'), h('button', { className: 'danger', onclick: () => { d.close(); myPiles.set({ ...myPiles.get(), [v]: [] }); mix = null; draw(); } }, 'Remove')); } }, '✕'))));
-  };
-  /** Scanning a loose coupon tells this phone where a pile starts, ends, or continues. It does not sell anything. */
-  async function pileScan({ v, n }, alone = false) {
-    const no = (m) => { beep(false); msg.textContent = m; }, piles = myPiles.get(), list_ = piles[v] || [], at = list_.findIndex(([a, b]) => n >= a && n <= b);
-    if (first) {
-      if (first.v !== v) return no(`This is Rs ${v}. Scan the last coupon of the Rs ${first.v} pile, or cancel it.`);
-      if (n === first.n && !alone) { msg.textContent = 'That is the first coupon again. Now scan the last one of this pile.'; return; }
-      const a = Math.min(first.n, n), b = Math.max(first.n, n), size = b - a + 1, unsent = new Set(Object.values(packSales.waiting()).flatMap((s) => s.codes));
-      for (let i = a; i <= b; i++) if (unsent.has(serial(v, i))) return no(`${serial(v, i)} was already sold on this phone. Check the first and last coupon.`);
-      if (checking.size) return; checking.add('pile'); msg.textContent = 'Checking...'; let unsure = false;
-      try { const o = await inEvent('pile_check', { p_price: v, p_from: a, p_to: b }, 7000); if (o.ready !== size) return no(`${size - o.ready} of these ${size} coupons are already sold or do not exist. Check the first and last coupon.`); }
-      catch (e) { if (!(e instanceof Offline)) return no(e.message); unsure = true; } finally { checking.delete('pile'); }
-      if (busy || !list.isConnected || !first) return;
-      msg.textContent = ''; beep(true);
-      const d = dialog(`Add ${size} coupons of Rs ${v}?`, [h('p', { className: 'big' }, serial(v, a, b)), h('p', {}, size === 1 ? 'Only one coupon.' : 'Every number between these two must be in this pile, and not on another phone.'), unsure && h('p', { className: 'bad' }, 'No internet, so the numbers were not checked.')], closeButton('Cancel'), h('button', { className: 'main', onclick: () => {
-        d.close(); myPiles.set(addPile(myPiles.get(), v, a, b)); first = null; mix = null; draw();
-      } }, 'Add the pile')); return;
-    }
-    if (at < 0) { first = { v, n }; beep(true); msg.textContent = ''; return draw(); }
-    const move = () => { const l = [...(myPiles.get()[v] || [])], i = l.findIndex(([a, b]) => n >= a && n <= b); if (i < 0) return; const [[, b]] = l.splice(i, 1); myPiles.set({ ...myPiles.get(), [v]: [[n, b], ...l] }); mix = null; msg.textContent = ''; draw(); };
-    if (n === list_[at][0]) { beep(true); if (at) move(); msg.textContent = `✓ ${serial(v, n)} is next. The pile matches.`; return; }
-    beep(false); const d = dialog(`Is ${serial(v, n)} on top of the pile?`, [h('p', {}, `The app expected ${serial(v, list_[at][0])}. If you go on, ${serial(v, list_[at][0], n - 1)} will be skipped and stay unsold.`), h('p', {}, 'If a visitor got them by mistake, they will not work. Tell a manager.')], closeButton('Cancel'), h('button', { className: 'main', onclick: () => { d.close(); move(); } }, 'Yes, skip them'));
-  }
   const totals = async () => { try { const c = (await inEvent('coupon_report')).counters.find((x) => !isManager() || x.counter === (ev.label || me.full_name || me.email)); mine.textContent = c ? `My totals: cash ${rs(c.cash)} (refunds ${rs(c.refunds)} already taken off), eSewa ${rs(c.esewa)}, ${c.foods} food coupons${c.money ? `, ${c.money} money coupons` : ''}${c.packs ? `, ${c.packs} packs` : ''}` : ''; } catch {} };
   const drawInfo = () => { const n = packSales.mine().length, bad = packSales.problems(); show(info, n > 0 && h('p', { className: 'bad' }, `Sales saved on this phone, not sent yet: ${n}. They are sent when the internet is back.`), ...bad.map((p) => h('p', { className: 'bad' }, p)), bad.length > 0 && h('button', { onclick: () => { keep.set(packSales.bad(), []); drawInfo(); } }, 'I told a manager')); };
   const draw = () => {
-    drawPlan(); drawPiles(); tabStore.set(store, cart); tabStore.set('want:' + store, want); const loose = giving(), total = cart.reduce((n, c) => n + c.price, 0) + worth(loose), many = cart.length + loose.reduce((a, b) => a + b, 0);
-    show(list, cart.length ? [...cart].reverse().map((c) => cartCard(c, busy, () => { cart.splice(cart.indexOf(c), 1); mix = null; draw(); })) /* the newest on top, not under the pay button */ : h('p', { className: 'soft' }, 'Food coupons you scan are listed here.'));
+    drawPlan(); tabStore.set(store, cart); tabStore.set('want:' + store, want); const total = sum(cart), many = cart.length, money = cart.filter((c) => c.v), other = cart.filter((c) => !c.v);
+    const cards = (l) => [...l].reverse().map((c) => cartCard(c, busy, () => { cart.splice(cart.indexOf(c), 1); msg.textContent = ''; draw(); })); // the newest on top, not under the pay button
+    show(loose, ...cards(money)); fold.firstChild.textContent = `Money coupons scanned: ${money.length} (${rs(sum(money))})`; fold.hidden = !money.length;
+    show(list, ...cards(other), fold, !many && h('p', { className: 'soft' }, 'The coupons you scan are listed here.'));
     show(foot, h('div', { className: 'row' }, h('span', { className: 'grow' }, many === 1 ? '1 coupon' : many + ' coupons'), h('span', { className: 'big' }, rs(total))),
-      h('div', { className: 'seg' }, [['cash', 'Cash'], ['esewa', 'eSewa']].map(([k, l]) => h('button', { disabled: busy, 'aria-pressed': String(method === k), onclick: () => { method = k; draw(); } }, l))),
-      method === 'esewa' && h('p', { className: 'soft' }, 'Look for the money in our own account first. A screenshot is not enough.'),
+      !blocked() && h('div', { className: 'seg' }, [['cash', 'Cash'], ['esewa', 'eSewa']].map(([k, l]) => h('button', { disabled: busy, 'aria-pressed': String(method === k), onclick: () => { method = k; draw(); } }, l))),
+      !blocked() && method === 'esewa' && h('p', { className: 'soft' }, 'Look for the money in our own account first. A screenshot is not enough.'),
       h('button', { className: 'main', disabled: busy || !many || blocked(), onclick: sell }, `Payment received: ${rs(total)}`)); drawInfo();
   };
   const add = async (code) => {
     if (busy) return;
-    const no = (m) => { beep(false); msg.textContent = m; }, one = readLoose(code); if (one) return pileScan(one); let p = readPack(code);
+    const no = (m) => { beep(false); msg.textContent = m; }; let p = readLoose(code) || readPack(code);
     if (!p && code.startsWith('MSE1:M:')) return no('This is one coupon of a money pack. Scan the black cover of the pack.');
     if (!p && code.startsWith('MSE1:')) return no('This is not a coupon to sell.');
     if (!p) { // a typed number has no price in it, so the server is asked
       if (checking.has(code)) return; checking.add(code); msg.textContent = 'Checking...';
-      try { const o = await inEvent('pack_look', { p_code: code }); if (o.result !== 'ok') return no(o.message); if (o.type !== 'pack' && !o.name) return no(o.label + ' is one coupon of a money pack. Type the number on the black cover.'); if (o.status !== 'printed') return no(o.label + (o.status === 'sold' ? ` was already sold at ${time(o.sold_at)}.` : ' cannot be sold any more.')); p = { code, label: o.label, price: o.price, name: o.name }; }
+      try { const o = await inEvent('pack_look', { p_code: code }); if (o.result !== 'ok') return no(o.message); if (o.type !== 'pack' && !o.name && !o.label.startsWith('M')) return no(o.label + ' is one coupon of a money pack. Type the number on the black cover.'); if (o.status !== 'printed') return no(o.label + (o.status === 'sold' ? ` was already sold at ${time(o.sold_at)}.` : ' cannot be sold any more.')); p = { code, label: o.label, price: o.price, name: o.name, v: o.type !== 'pack' && !o.name ? o.price : undefined }; }
       catch (e) { return no(e instanceof Offline ? 'No connection. A typed number needs internet. Use another coupon.' : e.message); } finally { checking.delete(code); }
       if (busy || !list.isConnected) return;
     }
     if (/^C300-/.test(p.label)) return no(p.label + ' is change for a stall. It is not for sale.');
     if (cart.some((c) => c.label === p.label)) { msg.textContent = p.label + ' is already in the list.'; return; }
     if (Object.values(packSales.waiting()).some((s) => s.labels.includes(p.label))) return no(p.label + ' was already sold on this phone.');
-    beep(true); msg.textContent = ''; cart.push(p); if (!p.name) mix = null; draw();
+    beep(true); msg.textContent = ''; cart.push(p); draw();
   };
   async function sell() {
     if (busy || blocked()) return;
     if (checking.size) { msg.textContent = 'Wait, still checking a number.'; return; }
-    const asked = want, chosen = giving(), loose = takeFrom(myPiles.get(), chosen), scanned = [...cart], sold = [...scanned, ...loose.items];
-    if (loose.items.map((c) => c.label).join() !== shown) { mix = null; msg.textContent = 'The piles changed in another tab. Check the numbers again.'; return draw(); }
-    if (!sold.length) return;
-    const id = packSales.save(sold, method), s = packSales.waiting()[id], what = `${tally(sold)} · ${rs(s.total)}`; myPiles.set(loose.rest); // the numbers are used up even if this page closes now
-    const undo = () => { packSales.drop(id); myPiles.set(putBack(myPiles.get(), loose.items)); cart.push(...scanned); ask(asked); mix = asked ? chosen : null; };
+    const asked = want, sold = [...cart]; if (!sold.length) return;
+    const id = packSales.save(sold, method), s = packSales.waiting()[id], what = `${tally(sold)} · ${rs(s.total)}`;
+    const undo = () => { packSales.drop(id); cart.push(...sold); fold.open = true; ask(asked); };
     busy = true; packSales.now = id; cart.length = 0; ask(0);
     try {
       const o = await packSales.post(id, s, false);
-      if (o.result === 'ok') { packSales.drop(id); msg.textContent = ''; result('ok', 'Sold', what, method === 'cash' ? 'Cash' : 'eSewa', sold.every((c) => c.name || c.codes) ? 'Hand over the coupons.' : 'Hand over the coupons. Keep the black covers.'); totals(); }
-      else { undo(); result('bad', 'Not sold', o.message, loose.items.length && 'If a number was already sold, scan the top coupon of that pile.'); }
+      if (o.result === 'ok' && o.total !== s.total) { // a changed QR, or two copies of one coupon
+        packSales.drop(id); keep.set(packSales.bad(), [...packSales.problems(), `Sale at ${time(new Date())} (${s.labels.join(', ')}): the phone said ${rs(s.total)}, but ${rs(o.total)} was recorded. Tell a manager.`]);
+        result('bad', 'Do not hand over', `The coupons are worth ${rs(o.total)}, not ${rs(s.total)}.`, 'One QR code may be a fake. Keep them all and tell a manager.'); totals();
+      } else if (o.result === 'ok') { packSales.drop(id); msg.textContent = ''; result('ok', 'Sold', what, method === 'cash' ? 'Cash' : 'eSewa', sold.every((c) => c.name || c.v) ? 'Hand over the coupons.' : 'Hand over the coupons. Keep the black covers.'); totals(); }
+      else { undo(); result('bad', 'Not sold', o.message, 'Take that coupon out of the list. Then scan another one.'); }
     } catch (e) {
       if (!ev) { packSales.now = null; return result('warn', 'Sold, saved here', what, 'Hand over the coupons.', 'Sign in again to send this sale.'); } // the sign-in ended during the sale
       if (e instanceof Offline) result('warn', 'Sold, saved here', what, 'No connection. Hand over the coupons.', 'Write the coupon numbers on the paper list too. Do not sell them again.');
@@ -10723,48 +10677,49 @@ function sellPacks(box) {
     }
     busy = false; packSales.now = null; draw(); strand();
   }
-  box.append(head('Sell coupons', ev.label || 'Scan each food coupon. For money coupons, type the amount'), wantLabel, h('div', { className: 'chips' }, [200, 500, 1000, 2000].map((n) => h('button', { onclick: () => { if (!busy) ask(n); } }, n.toLocaleString('en-US')))), plan, pileNote, camera(ours(add), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', add)), msg, info, list, foot, pilesBox, mine);
+  box.append(head('Sell coupons', ev.label || 'Type the amount, then scan every coupon you give'), amount, goal, plan, camera(ours(add), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', add)), msg, info, list, foot, mine);
+  amount.append(wantLabel, h('div', { className: 'chips' }, [200, 500, 1000, 2000].map((n) => h('button', { onclick: () => { if (!busy) { ask(n); change.focus(); } } }, n.toLocaleString('en-US')))));
   draw(); totals(); every(5000, async () => { drawInfo(); });
 }
 
 function takeBack(box) {
-  let swap = false, sent = false; const unfinished = 'return:' + ev.id + ':' + me.user_id, inn = [] /* on this device, so it survives a sign-out */, out = [], msg = h('p', { className: 'bad', role: 'alert' }), body = h('div', { className: 'grow' }), checking = new Set(), sum = (l) => l.reduce((n, c) => n + c.price, 0);
+  let swap = false, sent = false; const unfinished = 'return:' + ev.id + ':' + me.user_id, inn = [] /* on this device, so it survives a sign-out */, out = [], msg = h('p', { className: 'bad', role: 'alert' }), say = h('p', { role: 'status' }), body = h('div', { className: 'grow' }), checking = new Set(), sum = (l) => l.reduce((n, c) => n + c.price, 0);
   const draw = () => {
-    if (swap && !sent) out.splice(0, out.length, ...takeFrom(myPiles.get(), mixFor(sum(inn), myPiles.stock())).items);
-    const locked = sent && swap, a = sum(inn), b = sum(out), can = !out.length && a > 0 && a % 100 === 0 && worth(mixFor(a, myPiles.stock())) === a, part = (title, l, hint) => [h('h2', {}, `${title}: ${rs(sum(l))}`), ...(l.length ? l.map((c) => cartCard(c, busy || locked, () => { if (c.codes) { swap = false; out.length = 0; } else l.splice(l.indexOf(c), 1); sent = false; draw(); })) : [h('p', { className: 'soft' }, hint)])];
-    show(body, ...part('Coming back', inn, 'Scan each coupon the visitor returns.'), ...(out.length ? part('Going out', out, '') : []),
-      out.length > 0 && a !== b && h('p', { className: 'bad' }, swap ? 'Both sides must be the same amount, in steps of Rs 100. Your piles may be too small.' : 'Both sides must be the same amount.'), !out.length && a > 500 && h('p', { className: 'bad' }, 'A refund can be at most Rs 500 for each person.'),
+    const locked = sent && swap, a = sum(inn), b = sum(out), can = !swap && a > 0 && a % 100 === 0 && a <= MOST, part = (title, l, hint) => [h('h2', {}, `${title}: ${rs(sum(l))}`), ...(l.length ? l.map((c) => cartCard(c, busy || locked, () => { l.splice(l.indexOf(c), 1); sent = false; draw(); })) : [h('p', { className: 'soft' }, hint)])];
+    say.hidden = !swap; say.className = b > a ? 'bad' : 'strong'; const t = b > a ? `${rs(b - a)} too much is going out. Remove a coupon.` : b < a ? `Scan ${rs(a - b)} more.` : `✓ Both sides are ${rs(a)}.`; if (swap && say.textContent !== t) say.textContent = t;
+    show(body, swap && b <= a && mixLines(a - sum(out.filter((c) => !c.v)), counts(out)),
+      ...part('Coming back', inn, 'Scan each coupon the visitor returns.'), ...(swap ? part('Going out', out, 'Scan each new coupon you give.') : []), !swap && a > 500 && h('p', { className: 'bad' }, 'A refund can be at most Rs 500 for each person.'),
       can && h('button', { onclick: () => { swap = true; sent = false; draw(); } }, 'Swap for small coupons instead'),
-      h('div', { className: 'pay' }, out.length ? h('button', { className: 'main', disabled: !inn.length || a !== b, onclick: finish }, `Exchange ${rs(a)}`) : h('button', { className: 'main', disabled: !inn.length || a > 500, onclick: finish }, `Give back ${rs(a)} in cash`)));
+      swap && !locked && h('button', { onclick: () => { swap = false; out.length = 0; sent = false; draw(); } }, 'Stop the swap'),
+      h('div', { className: 'pay' }, swap ? h('button', { className: 'main', disabled: !inn.length || a !== b, onclick: finish }, `Exchange ${rs(a)}`) : h('button', { className: 'main', disabled: !inn.length || a > 500, onclick: finish }, `Give back ${rs(a)} in cash`)));
   };
   const add = async (code) => {
     const no = (m) => { beep(false); msg.textContent = m; }; if (sent && swap) return no('The last swap has no answer yet. Tap Exchange again first.');
     if (checking.has(code)) return; checking.add(code);
     try {
-      const o = await inEvent('pack_look', { p_code: code }), l = o.type === 'pack' ? out : inn;
+      const o = await inEvent('pack_look', { p_code: code }), l = swap || o.type === 'pack' ? out : inn; // once Swap is tapped, every scan is a coupon to give
       if (o.result !== 'ok') no(o.message);
       else if (o.type === 'pack' && o.status !== 'printed') no(o.label + ' was already given out.');
       else if (o.type === 'pack' && o.label.startsWith('C')) no(o.label + ' is change for a stall.');
-      else if (o.type === 'coupon' && o.status !== 'sold') no(o.label + ({ printed: ' is not sold yet. Check for sales that are not sent, then ask a manager.', used: ` was already used${o.used_vendor ? ' at ' + o.used_vendor : ''} at ${time(o.used_at)}. Do not pay for it.`, returned: ` was already returned at ${time(o.returned_at)}. Do not pay for it.` }[o.status] || ' was cancelled.'));
-      else if (!l.some((c) => c.label === o.label)) { beep(true); msg.textContent = ''; if (l === out && swap) { swap = false; out.length = 0; } l.push({ code, label: o.label, price: o.price, name: o.name }); sent = false; draw(); }
+      else if (l === out && o.type === 'coupon' && !o.label.startsWith('M')) no(o.label + ' cannot be given in a swap. Give money coupons only.');
+      else if (l === out && o.type === 'coupon' && (o.status !== 'printed' || Object.values(packSales.waiting()).some((s) => s.labels.includes(o.label)))) no(o.label + ' was already given out. Do not give it again. If the visitor is returning it, tap Stop the swap first.');
+      else if (l === inn && o.status !== 'sold') no(o.label + ({ printed: ' is not sold yet. Check for sales that are not sent, then ask a manager.', used: ` was already used${o.used_vendor ? ' at ' + o.used_vendor : ''} at ${time(o.used_at)}. Do not pay for it.`, returned: ` was already returned at ${time(o.returned_at)}. Do not pay for it.` }[o.status] || ' was cancelled.'));
+      else if (!l.some((c) => c.label === o.label)) { beep(true); msg.textContent = ''; if (l === out) swap = true; l.push({ code, label: o.label, price: o.price, name: o.name, v: o.type === 'coupon' && !o.name ? o.price : undefined }); sent = false; draw(); }
     } catch (e) { no(e.message); }
     checking.delete(code);
   };
   function finish() {
     if (checking.size) { msg.textContent = 'Wait, still checking a coupon.'; return; }
-    const given = () => MONEY.map((v) => job.out.reduce((n, c) => n + (c.v === v ? c.n : 0), 0)), trade = out.length > 0, a = sum(inn), key = [...inn, ...out].map((c) => c.label).sort().join();
+    const trade = swap, a = sum(inn), key = [...inn, ...out].map((c) => c.label).sort().join();
     let job = keep.get(unfinished, {}); if (job.key !== key) job = { key, id: uuid() }; Object.assign(job, { inn: [...inn], out: [...out] }); // the same id again is never paid twice
-    const d = dialog(trade ? `Exchange ${rs(a)}?` : `Give back ${rs(a)} in cash?`, [h('p', {}, `Coupons coming back: ${inn.length}. Punch a hole in each one, in front of the visitor.`), h('p', {}, trade ? 'Then give: ' + out.map((c) => c.label).join(', ') : 'Give back the cash. No refunds for stall staff.')], closeButton('Cancel'), h('button', { className: 'main', onclick: () => {
-      if (swap && !sent && takeFrom(myPiles.get(), given()).items.map((c) => c.label).join() !== job.out.map((c) => c.label).join()) { d.close(); draw(); msg.textContent = 'The piles changed in another tab. Look at the new numbers, then try again.'; return; }
-      d.run(async () => {
-      const piles = 'piles:' + ev.id; if (swap && !sent) myPiles.set(takeFrom(myPiles.get(), given()).rest);
+    const d = dialog(trade ? `Exchange ${rs(a)}?` : `Give back ${rs(a)} in cash?`, [h('p', {}, `Coupons coming back: ${inn.length}. Punch a hole in each one, in front of the visitor.`), h('p', {}, trade ? 'Then give: ' + tally(out) + '.' : 'Give back the cash. No refunds for stall staff.')], closeButton('Cancel'), h('button', { className: 'main', onclick: () => d.run(async () => {
       sent = true; keep.set(unfinished, job); // kept until there is an answer, so a reload or another tab cannot lose it
-      try { const o = await inEvent('coupon_return', { p_coupons: inn.map((c) => c.code), p_packs: out.flatMap((c) => c.codes || c.code), p_id: job.id }); if (o.result !== 'ok') throw Object.assign(new Error(o.message), { refused: true }); }
-      catch (e) { if (e instanceof Offline) { job.lost = true; keep.set(unfinished, job); } else if (e.refused || !job.lost) { /* after a lost answer only a real answer counts: it may have been done */ keep.set(unfinished, {}); if (swap) keep.set(piles, putBack(keep.get(piles, {}), job.out)); sent = false; } if (ev) draw(); throw e; }
-    }, () => { inn.length = out.length = 0; swap = sent = false; keep.set(unfinished, {}); draw(); result('ok', trade ? 'Exchanged' : `Give ${rs(a)}`, trade ? 'Hand over the new coupons.' : 'In cash'); }); } }, 'Done, all punched'));
+      try { const o = await inEvent('coupon_return', { p_coupons: inn.map((c) => c.code), p_packs: out.map((c) => c.code), p_id: job.id }); if (o.result !== 'ok') throw Object.assign(new Error(o.message), { refused: true }); }
+      catch (e) { if (e instanceof Offline) { job.lost = true; keep.set(unfinished, job); } else if (e.refused || !job.lost) { /* after a lost answer only a real answer counts: it may have been done */ keep.set(unfinished, {}); sent = false; } if (ev) draw(); throw e; }
+    }, () => { inn.length = out.length = 0; swap = sent = false; keep.set(unfinished, {}); draw(); result('ok', trade ? 'Exchanged' : `Give ${rs(a)}`, trade ? 'Hand over the new coupons.' : 'In cash'); }) }, 'Done, all punched'));
   }
-  box.append(head('Refund', 'Needs internet. To swap a big money coupon for small ones, scan it, then tap Swap.'), camera(ours(add), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', add)), msg, body);
-  const open = keep.get(unfinished, {}); if (open.inn) { inn.push(...open.inn); out.push(...open.out); sent = true; swap = out.some((c) => c.codes); msg.textContent = 'This was not finished: no answer came. Tap the button below again. It is never paid twice.'; }
+  box.append(head('Refund', 'Needs internet. To swap a big money coupon for small ones, scan it, tap Swap, then scan the small ones.'), camera(ours(add), { short: true }), h('div', { className: 'row' }, typeInstead('Number on the coupon', add)), msg, say, body);
+  const open = keep.get(unfinished, {}); if (open.inn) { inn.push(...open.inn); out.push(...open.out); sent = true; swap = out.length > 0; msg.textContent = 'This was not finished: no answer came. Tap the button below again. It is never paid twice.'; }
   draw();
 }
 

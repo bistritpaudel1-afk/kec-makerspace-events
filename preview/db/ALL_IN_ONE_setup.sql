@@ -50,7 +50,7 @@ create table if not exists public.vendors (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events(id) on delete cascade,
   name text not null,
-  share_percent numeric(5,2) not null default 25,
+  share_percent numeric(5,2) not null default 20,
   created_at timestamptz not null default now(),
   unique (event_id, name)
 );

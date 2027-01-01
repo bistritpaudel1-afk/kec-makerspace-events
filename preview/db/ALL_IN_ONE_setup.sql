@@ -97,6 +97,7 @@ create table if not exists public.attendees (
 alter table public.attendees add column if not exists roles text[] not null default '{}';         -- e.g. Volunteer, Stall
 alter table public.attendees add column if not exists competitions text[] not null default '{}';
 alter table public.attendees add column if not exists edited boolean not null default false;     -- changed in the app: the sheet no longer changes it
+alter table public.attendees add column if not exists gift text not null default '';             -- what the desk hands over at the first entry, e.g. NFC tag
 
 create table if not exists public.checkins (
   attendee_id uuid primary key references public.attendees(id) on delete cascade,
@@ -349,16 +350,16 @@ begin
     -- Someone else may have signed in on it since, so the exact same saved scan counts too.
     if p_scanned_at is not null and c.device = coalesce(p_device,'') and ((c.method = 'offline' and c.scanned_at = at_time)
        or (c.scanned_by = auth.uid() and abs(extract(epoch from c.scanned_at - at_time)) < 120)) then
-      return jsonb_build_object('result','ok','name',a.full_name,'category',_label(a),'ticket_no',a.ticket_no,'message','Welcome!');
+      return jsonb_build_object('result','ok','name',a.full_name,'category',_label(a),'ticket_no',a.ticket_no,'gift',a.gift,'message','Welcome!');
     end if;
     select coalesce(nullif(r.label,''), nullif(p.full_name,''), p.email) into who
       from profiles p left join event_roles r on r.user_id = p.id and r.event_id = p_event where p.id = c.scanned_by;
     perform log_action(p_event, 'scan_ticket', a.ticket_no, 'already');
     return jsonb_build_object('result','already','comes_back',_comes_back(a),'name',a.full_name,'category',_label(a),'ticket_no',a.ticket_no,
-      'first_at',c.scanned_at,'first_by',coalesce(who,''),'message','Already entered.');
+      'first_at',c.scanned_at,'first_by',coalesce(who,''),'gift',a.gift,'message','Already entered.');
   end if;
   perform log_action(p_event, 'scan_ticket', a.ticket_no, 'ok');
-  return jsonb_build_object('result','ok','name',a.full_name,'category',_label(a),'ticket_no',a.ticket_no,'message','Welcome!');
+  return jsonb_build_object('result','ok','name',a.full_name,'category',_label(a),'ticket_no',a.ticket_no,'gift',a.gift,'message','Welcome!');
 end $$;
 
 create or replace function public.manual_checkin(p_event uuid, p_attendee uuid, p_device text default '')
@@ -372,7 +373,7 @@ begin
     values (a.id, p_event, auth.uid(), coalesce(p_device,''), 'manual') on conflict do nothing;
   get diagnostics n = row_count;
   perform log_action(p_event, 'manual_checkin', a.ticket_no, case when n = 1 then 'ok' else 'already' end);
-  return jsonb_build_object('result', case when n = 1 then 'ok' else 'already' end, 'name', a.full_name, 'category', _label(a), 'ticket_no', a.ticket_no);
+  return jsonb_build_object('result', case when n = 1 then 'ok' else 'already' end, 'name', a.full_name, 'category', _label(a), 'ticket_no', a.ticket_no, 'gift', a.gift);
 end $$;
 
 create or replace function public.undo_checkin(p_event uuid, p_attendee uuid)
@@ -394,7 +395,7 @@ begin
   is_mgr := has_role(p_event, array['manager']);
   return coalesce((select jsonb_agg(x) from (
     select jsonb_build_object('id', a.id, 'ticket_no', a.ticket_no, 'name', a.full_name, 'category', _label(a),
-      'status', a.status, 'arrived_at', c.scanned_at,
+      'status', a.status, 'arrived_at', c.scanned_at, 'gift', a.gift,
       'email', case when is_mgr then a.email end, 'phone', case when is_mgr then a.phone end,
       'email_status', case when is_mgr then a.email_status end)
       || case when is_mgr then jsonb_build_object('base_category', a.category, 'roles', to_jsonb(a.roles), 'competitions', to_jsonb(a.competitions), 'rev', _rev(a)) else '{}'::jsonb end x
@@ -1625,6 +1626,103 @@ end $$;
 revoke execute on function public.tour_make(uuid,time,time,time,time,int,int,int,uuid[],boolean), public.tour_list(uuid), public.tour_book(uuid,uuid,text,uuid,uuid,boolean), public.tour_mark(uuid,uuid,text), public.tour_set(uuid,uuid,boolean,uuid) from public, anon;
 grant execute on function public.tour_make(uuid,time,time,time,time,int,int,int,uuid[],boolean), public.tour_list(uuid), public.tour_book(uuid,uuid,text,uuid,uuid,boolean), public.tour_mark(uuid,uuid,text), public.tour_set(uuid,uuid,boolean,uuid) to authenticated;
 revoke execute on function public._tour_time(timestamptz), public._tour_taken(uuid) from public, anon, authenticated;
+
+-- Walk-in tickets: the registration desk sells a ticket on the spot. No email is asked. The visitor takes a photo of the QR.
+-- The price comes from here, so the desk cannot type another one, and every ticket keeps the name of the person who sold it.
+create table if not exists public.walk_in_prices (
+  event_id uuid not null references public.events(id) on delete cascade,
+  category text not null,
+  price int not null check (price between 1 and 10000),
+  primary key (event_id, category)
+);
+create table if not exists public.walk_ins (
+  id uuid primary key,                   -- made by the phone, so tapping twice or a lost answer makes one ticket only
+  event_id uuid not null references public.events(id) on delete cascade,
+  attendee_id uuid unique references public.attendees(id) on delete set null,
+  sold_by uuid references public.profiles(id),
+  method text not null check (method in ('cash','qr')),
+  amount int not null,
+  created_at timestamptz not null default now()
+);
+alter table public.walk_in_prices enable row level security;
+alter table public.walk_ins enable row level security;
+revoke all on public.walk_in_prices, public.walk_ins from public, anon, authenticated;
+
+-- Everything the desk needs to show one sold ticket, with its QR.
+create or replace function public._walk_in(p_id uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', a.id, 'name', a.full_name, 'ticket_no', a.ticket_no, 'category', a.category, 'method', w.method, 'amount', w.amount,
+    'qr', 'MSE1:T:' || a.token, 'arrived_at', c.scanned_at, 'opens_at', case when a.category = e.evening_category and now() < e.evening_from then e.evening_from end)
+  from walk_ins w join attendees a on a.id = w.attendee_id join events e on e.id = w.event_id left join checkins c on c.attendee_id = a.id where w.id = p_id
+$$;
+
+-- An admin sets the prices: {"KEC Student": 200, ...}. A category that is not in the list is not sold at the desk.
+create or replace function public.walk_in_prices_set(p_event uuid, p_prices jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare k text; v text;
+begin
+  if not is_admin() then raise exception 'not allowed'; end if;
+  if jsonb_typeof(p_prices) is distinct from 'object' then raise exception 'Enter the prices.'; end if;
+  for k, v in select * from jsonb_each_text(p_prices) loop
+    if k not in ('KEC Student','University Student','Plus Two Student','School Student','Teacher','Professional','KEC Alumni','Jam Session') then raise exception 'This category is not sold at the desk.'; end if;
+    if coalesce(v,'') !~ '^[1-9][0-9]{0,4}$' or v::int > 10000 then raise exception 'Enter whole rupees from 1 to 10,000 for %.', k; end if;
+  end loop;
+  perform pg_advisory_xact_lock(hashtext(p_event::text));
+  delete from walk_in_prices where event_id = p_event;
+  insert into walk_in_prices(event_id, category, price) select p_event, key, value::int from jsonb_each_text(p_prices);
+  perform log_action(p_event, 'walk_in_prices', '', 'ok', p_prices);
+end $$;
+
+-- The prices, my last tickets, and the money. The desk sees its own money only, managers see everyone's. A cancelled ticket is not in the money.
+create or replace function public.walk_in_list(p_event uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare boss boolean := has_role(p_event, array['manager']);
+begin
+  if not has_role(p_event, array['manager','desk']) then raise exception 'not allowed'; end if;
+  return jsonb_build_object(
+    'prices', coalesce((select jsonb_agg(jsonb_build_object('category', category, 'price', price) order by price desc, category) from walk_in_prices where event_id = p_event), '[]'::jsonb),
+    'mine', coalesce((select jsonb_agg(_walk_in(x.id) order by x.created_at desc) from (select w.id, w.created_at from walk_ins w join attendees a on a.id = w.attendee_id
+      where w.event_id = p_event and w.sold_by = auth.uid() and a.status = 'active' order by w.created_at desc limit 5) x), '[]'::jsonb),
+    'sellers', coalesce((select jsonb_agg(to_jsonb(s) - 'uid' order by s.mine desc, s.seller) from (
+      select w.sold_by uid, w.sold_by = auth.uid() mine, coalesce(nullif(max(r.label),''), nullif(max(p.full_name),''), max(p.email), '') seller,
+        count(*) filter (where a.status is distinct from 'void') tickets, count(*) filter (where a.status = 'void') cancelled,
+        coalesce(sum(w.amount) filter (where w.method = 'cash' and a.status is distinct from 'void'), 0) cash, coalesce(sum(w.amount) filter (where w.method = 'qr' and a.status is distinct from 'void'), 0) qr
+      from walk_ins w left join attendees a on a.id = w.attendee_id left join profiles p on p.id = w.sold_by left join event_roles r on r.user_id = w.sold_by and r.event_id = p_event
+      where w.event_id = p_event and (boss or w.sold_by = auth.uid()) group by w.sold_by) s), '[]'::jsonb));
+end $$;
+
+-- Sells one ticket. p_price is what the desk saw on the screen, so nobody takes an old price.
+create or replace function public.walk_in_sell(p_event uuid, p_id uuid, p_name text, p_phone text, p_category text, p_method text, p_price int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare nm text := left(regexp_replace(trim(coalesce(p_name,'')), '\s+', ' ', 'g'), 80); ph text := left(trim(coalesce(p_phone,'')), 30); digits text := regexp_replace(ph, '\D', '', 'g');
+  w walk_ins; a attendees; cost int;
+begin
+  if not has_role(p_event, array['manager','desk']) then raise exception 'not allowed'; end if;
+  if p_id is null then raise exception 'Reload the page and try again.'; end if;
+  perform pg_advisory_xact_lock(hashtext(p_event::text));
+  select * into w from walk_ins where id = p_id;
+  if w.id is not null then -- the same tap sent again after a lost answer
+    if w.event_id <> p_event or w.sold_by is distinct from auth.uid() then raise exception 'not allowed'; end if;
+    return _walk_in(w.id);
+  end if;
+  if nm = '' then raise exception 'Enter the name.'; end if;
+  if nm ~ '[\u0900-\u097F]' then raise exception 'Type the name in English letters. Nepali letters cannot be printed on the ticket.'; end if;
+  if ph !~ '^[+]?[0-9 ()-]+$' or length(digits) not between 7 and 15 then raise exception 'Enter the phone number.'; end if;
+  if p_method is null or p_method not in ('cash','qr') then raise exception 'Choose Cash or QR payment.'; end if;
+  select price into cost from walk_in_prices where event_id = p_event and category = p_category;
+  if cost is null then raise exception 'Choose a category that has a price.'; end if;
+  if p_price is distinct from cost then raise exception 'The price changed to Rs %. Close this window and open it again.', cost; end if;
+  select * into a from attendees where event_id = p_event and status = 'active' and lower(full_name) = lower(nm) and right(regexp_replace(coalesce(phone,''), '\D', '', 'g'), 10) = right(digits, 10) limit 1;
+  if a.id is not null then raise exception '% already has ticket %. Find it in People.', a.full_name, a.ticket_no; end if;
+  a := _new_guest(p_event, nm, '', ph, p_category, 'walkin|' || p_id, '{}', '{}');
+  update attendees set email_status = 'hold', edited = true, created_by = auth.uid() where id = a.id;
+  insert into walk_ins(id, event_id, attendee_id, sold_by, method, amount) values (p_id, p_event, a.id, auth.uid(), p_method, cost);
+  perform log_action(p_event, 'walk_in', a.ticket_no, 'ok', jsonb_build_object('amount', cost, 'method', p_method));
+  return _walk_in(p_id);
+end $$;
+
+revoke execute on function public._walk_in(uuid), public.walk_in_prices_set(uuid,jsonb), public.walk_in_list(uuid), public.walk_in_sell(uuid,uuid,text,text,text,text,int) from public, anon, authenticated;
+grant execute on function public.walk_in_prices_set(uuid,jsonb), public.walk_in_list(uuid), public.walk_in_sell(uuid,uuid,text,text,text,text,int) to authenticated;
 
 -- The second lock. The apps only call the checked functions, so nobody needs to reach a table directly.
 -- Row rules still stand behind this. The ticket service uses service_role and is not changed. Safe to run again.

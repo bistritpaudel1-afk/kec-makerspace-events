@@ -37,6 +37,8 @@ export async function makeDemo(PGlite, pgcrypto, read) {
   const secret = (await db.query('select value from app_settings')).rows[0].value;
   const guests = [['Test Aarav', 'KEC Student', ['Volunteer', 'Registration Desk'], ['Robo Race']], ['Test Binita', 'Professional'], ['Test Chirag', 'Jam Session'], ['Test Diya', 'KEC Staff', ['Lead', 'Registration Desk', 'Coupon Desk']], ['Test Esha', 'University Student', ['Team Falcon'], ['Robo Race', 'Drone Cup']], ['Test Firoz', 'KEC Alumni', ['Volunteer', 'DIY Stations']], ['Test Gita', 'School Student'], ['Test Hari', 'Guest'], ['Test Ishan', 'KEC Student', ['Team Falcon'], ['Robo Race']]];
   await rpc(null, 'mailer_import', { p_secret: secret, p_event_slug: 'makers-mela-2027', p_rows: guests.map(([n, c, roles = [], competitions = []], i) => ({ roles, competitions, phone: '000000000' + i, ext_key: n, full_name: n, email: n.replace(' ', '.') + '@x.test', category: c })) });
+  await rpc(id.admin, 'walk_in_prices_set', { p_event: ev, p_prices: { 'KEC Student': 300, 'University Student': 400, Professional: 500 } }); // invented prices
+  await db.query("update attendees set gift = 'NFC tag' where full_name in ('Test Binita', 'Test Hari')");
   // Two people on the volunteer list who signed up and wait for a job.
   await signUp('test.aarav@x.test', PASSWORD, 'Test Aarav'); await signUp('test.firoz@x.test', PASSWORD, 'Firoz');
   const type = (p_kind, p_code, p_name, p_price, p_vendor_name, p_color) => rpc(id.admin, 'add_coupon_type', { p_event: ev, p_kind, p_code, p_name, p_price, p_vendor_name, p_color });

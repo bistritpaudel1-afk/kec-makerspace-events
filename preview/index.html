@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-kcoLPfIW/TwDFsIyr8CeIIvoZqkibFrBD4RgUovuJhQ=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-7eyw+KaCHsssy5MQ/t0Hdhlzk+7qXZLpLbFngOEaySc='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-ursUUh9Kw+CuMuTfZYqOM8YP05BtlNmR7x5k/7YrIRo=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-7eyw+KaCHsssy5MQ/t0Hdhlzk+7qXZLpLbFngOEaySc='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -10659,11 +10659,11 @@ function sellPacks(box) {
     if (busy) return;
     const no = (m) => { beep(false); msg.textContent = m; }; let p = readLoose(code) || readPack(code);
     if (!p && code.startsWith('MSE1:M:')) return no('This is one coupon of a money pack. Scan the black cover of the pack.');
-    if (!p && code.startsWith('MSE1:')) return no('This is not a coupon to sell.');
-    if (!p) { // a typed number has no price in it, so the server is asked
+    if (!p && code.startsWith('MSE1:') && !/^MSE1:F:[\w-]+$/.test(code)) return no('This is not a coupon to sell.');
+    if (!p) { // a typed number, or a coupon printed before its price was decided, has no price in it, so the server is asked
       if (checking.has(code)) return; checking.add(code); msg.textContent = 'Checking...';
       try { const o = await inEvent('pack_look', { p_code: code }); if (o.result !== 'ok') return no(o.message); if (o.type !== 'pack' && !o.name && !o.label.startsWith('M')) return no(o.label + ' is one coupon of a money pack. Type the number on the black cover.'); if (o.status !== 'printed') return no(o.label + (o.status === 'sold' ? ` was already sold at ${time(o.sold_at)}.` : ' cannot be sold any more.')); p = { code, label: o.label, price: o.price, name: o.name, v: o.type !== 'pack' && !o.name ? o.price : undefined }; }
-      catch (e) { return no(e instanceof Offline ? 'No connection. A typed number needs internet. Use another coupon.' : e.message); } finally { checking.delete(code); }
+      catch (e) { return no(e instanceof Offline ? `No connection. ${code.startsWith('MSE1:') ? 'This coupon' : 'A typed number'} needs internet. Use another coupon.` : e.message); } finally { checking.delete(code); }
       if (busy || !list.isConnected) return;
     }
     if (/^C300-/.test(p.label)) return no(p.label + ' is change for a stall. It is not for sale.');

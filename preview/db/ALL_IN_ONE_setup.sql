@@ -463,11 +463,23 @@ begin
     'coupons_used', (select count(*) from coupons where event_id = p_event and status = 'used'));
 end $$;
 
+-- People who help at the event come in without a ticket, so they never wait for an email, whichever way they were added or changed.
+create or replace function public._hold_helpers() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.email_status = 'pending' and (_helps(new.roles) or lower(trim(regexp_replace(new.category, '[\s' || chr(160) || ']+', ' ', 'g'))) in ('event team', 'makerspace team', 'volunteer', 'volunteers')) then new.email_status := 'hold'; end if;
+  return new;
+end $$;
+drop trigger if exists hold_helpers on public.attendees;
+create trigger hold_helpers before insert or update on public.attendees for each row execute function public._hold_helpers();
+
 create or replace function public.resend_ticket(p_event uuid, p_attendee uuid)
 returns void language plpgsql security definer set search_path = public as $$
+declare st text;
 begin
   if not has_role(p_event, array['manager']) then raise exception 'not allowed'; end if;
-  update attendees set email_status = 'pending', email_error = null where id = p_attendee and event_id = p_event;
+  update attendees set email_status = 'pending', email_error = null where id = p_attendee and event_id = p_event returning email_status into st;
+  if st = 'hold' then raise exception 'Volunteers and team members do not get ticket emails.'; end if;
   perform log_action(p_event, 'resend_ticket', p_attendee::text, 'ok');
 end $$;
 
@@ -865,7 +877,7 @@ revoke execute on function public.mailer_pending(text,int), public.mailer_mark(t
   public.mailer_import(text,text,jsonb), public.first_time(text) from authenticated;
 -- Internal helpers: only the functions above may use them.
 revoke execute on function public.log_action(uuid,text,text,text,jsonb), public._mailer_ok(text),
-  public._coupon_info(coupons), public._stall(uuid,text),
+  public._coupon_info(coupons), public._stall(uuid,text), public._hold_helpers(),
   public._new_guest(uuid,text,text,text,text,text,text[],text[]) from authenticated;
 
 -- The ticket image service reads these two tables. New Supabase projects give no access by default.

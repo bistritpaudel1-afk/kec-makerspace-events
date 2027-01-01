@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-hw6MoEo4FIjI4SAsPmoOrPfKHY+Pvpa56zFP62f248U=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-7eyw+KaCHsssy5MQ/t0Hdhlzk+7qXZLpLbFngOEaySc='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-sjGfalNFg3Vm8MBeJ5TkzX6nx3fQT/TuDd1RupkOKRM=' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-kcoLPfIW/TwDFsIyr8CeIIvoZqkibFrBD4RgUovuJhQ=' 'sha256-LKeaNEbYMpR1CO3zkWcUFu1FqUGxMCUotoyt70n74A0='; style-src 'sha256-7eyw+KaCHsssy5MQ/t0Hdhlzk+7qXZLpLbFngOEaySc='; connect-src 'self' https://preview.invalid; media-src blob: mediastream:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -10223,6 +10223,7 @@ async function call(path, body, token, ms = 15000) {
       headers: { apikey: KEY, Authorization: 'Bearer ' + (token || KEY), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     text = await r.text();
   } catch { throw new Offline(); }
+  if (r.status === 429 && /signup|=password/.test(path)) throw new Error('Too many people are signing in right now. Wait a few minutes, then try again.');
   if (r.status >= 500 || r.status === 429) throw new Offline(); // busy or down: worth trying again
   let data = null; try { data = text ? JSON.parse(text) : null; } catch { throw new Offline(); }
   if (r.ok) return data;
@@ -10699,7 +10700,7 @@ function sellPacks(box) {
 function takeBack(box) {
   let swap = false, sent = false; const unfinished = 'return:' + ev.id + ':' + me.user_id, inn = [] /* on this device, so it survives a sign-out */, out = [], msg = h('p', { className: 'bad', role: 'alert' }), say = h('p', { role: 'status' }), body = h('div', { className: 'grow' }), checking = new Set(), sum = (l) => l.reduce((n, c) => n + c.price, 0);
   const draw = () => {
-    const locked = sent && swap, a = sum(inn), b = sum(out), can = !swap && a > 0 && a % 100 === 0 && a <= MOST, part = (title, l, hint) => [h('h2', {}, `${title}: ${rs(sum(l))}`), ...(l.length ? l.map((c) => cartCard(c, busy || locked, () => { l.splice(l.indexOf(c), 1); sent = false; draw(); })) : [h('p', { className: 'soft' }, hint)])];
+    const locked = sent, a = sum(inn), b = sum(out), can = !swap && !locked && a > 0 && a % 100 === 0 && a <= MOST, part = (title, l, hint) => [h('h2', {}, `${title}: ${rs(sum(l))}`), ...(l.length ? l.map((c) => cartCard(c, busy || locked, () => { l.splice(l.indexOf(c), 1); sent = false; draw(); })) : [h('p', { className: 'soft' }, hint)])];
     say.hidden = !swap; say.className = b > a ? 'bad' : 'strong'; const t = b > a ? `${rs(b - a)} too much is going out. Remove a coupon.` : b < a ? `Scan ${rs(a - b)} more.` : `✓ Both sides are ${rs(a)}.`; if (swap && say.textContent !== t) say.textContent = t;
     show(body, swap && b <= a && mixLines(a - sum(out.filter((c) => !c.v)), counts(out)),
       ...part('Coming back', inn, 'Scan each coupon the visitor returns.'), ...(swap ? part('Going out', out, 'Scan each new coupon you give.') : []), !swap && a > 500 && h('p', { className: 'bad' }, 'A refund can be at most Rs 500 for each person.'),
@@ -10708,7 +10709,7 @@ function takeBack(box) {
       h('div', { className: 'pay' }, swap ? h('button', { className: 'main', disabled: !inn.length || a !== b, onclick: finish }, `Exchange ${rs(a)}`) : h('button', { className: 'main', disabled: !inn.length || a > 500, onclick: finish }, `Give back ${rs(a)} in cash`)));
   };
   const add = async (code) => {
-    const no = (m) => { beep(false); msg.textContent = m; }; if (sent && swap) return no('The last swap has no answer yet. Tap Exchange again first.');
+    const no = (m) => { beep(false); msg.textContent = m; }; if (sent) return no(`The last ${swap ? 'swap' : 'refund'} has no answer yet. Tap ${swap ? 'Exchange' : 'Give back'} again first.`);
     if (checking.has(code)) return; checking.add(code);
     try {
       const o = await inEvent('pack_look', { p_code: code }), l = swap || o.type === 'pack' ? out : inn; // once Swap is tapped, every scan is a coupon to give
@@ -10750,6 +10751,7 @@ function countStalls(box) {
     show(money, h('h2', {}, 'Payment'), ...v.foods.map((f) => row(f.name, '× ' + f.n)), row('Coupons counted', rs(v.scanned)), (v.money || v.tray > 0) && row('In the trays', rs(v.tray)), v.copies > 0 && row('Copies approved', rs(v.copies)), v.change > 0 && row('Change we gave them', '− ' + rs(v.change)), row('Sales', rs(v.gross), true), row(`Makerspace share ${Number(v.share_percent)}%`, '− ' + rs(v.makerspace_share)), row('Pay the stall', rs(v.payout), true), !v.paid && v.paid_amount != null && row('Already paid before', '− ' + rs(v.paid_amount)), !v.paid && v.paid_amount != null && row(v.payout < v.paid_amount ? 'Collect from the stall now' : 'Pay now', rs(Math.abs(v.payout - v.paid_amount)), true),
       ...v.copy_list.map((c) => lineCard('Copy approved: ' + rs(c.amount), c.note, !v.paid && h('button', { 'aria-label': 'Take back: ' + c.note, onclick: async (e) => { e.target.disabled = true; try { await inEvent('stall_copy', { p_vendor: v.id, p_id: c.id, p_amount: 0, p_note: c.note }); } catch (x) { err.textContent = x.message; } soon(); } }, '✕'))),
       v.tray_missing && h('p', { className: 'bad' }, 'Enter the tray count before paying. This stall was given change.'),
+      v.money && !v.paid && !v.tray_missing && !v.trays.length && h('p', { className: 'bad' }, 'No tray count yet. If this stall took money coupons, count its Rs 10 and Rs 20 coupons before paying.'),
       v.paid ? [h('p', { className: 'big' }, `Paid ${rs(v.paid_amount)}`), h('button', { className: 'danger', onclick: () => pay(v, true) }, 'Open again to correct')] : [h('div', { className: 'chips' }, h('button', { onclick: () => copy(v) }, 'Approve a copy')), h('button', { className: 'main', disabled: v.tray_missing || v.payout < 0, onclick: () => pay(v, false) }, v.paid_amount != null ? 'Mark as settled' : `Mark as paid: ${rs(v.payout)}`)]);
   }
   const done = async () => { if (await load()) openStall(picked); };
@@ -10873,22 +10875,30 @@ function toursScreen() {
   data = { tours: [], guides: [], now: new Date().toISOString() }; list();
 }
 
+/** The last full guest list, for when the internet drops. Only while the page is open and for this person: it is never saved on the phone. */
+let guests = {};
+/** The same search as the server's, for that list. */
+const findIn = (people, q) => people.filter((p) => [p.name, p.ticket_no, p.category, p.email, p.phone].some((x) => (x || '').toLowerCase().includes(q.toLowerCase())));
 function everyone(box) {
-  const q = h('input', { type: 'search', className: 'find', autocomplete: 'off', placeholder: 'Name, ticket number' + (isManager() ? ' or phone' : ' or role'), 'aria-label': 'Search by name, ticket number' + (isManager() ? ', role, email or phone' : ' or role') }), list = h('div'); let turn = 0, timer;
+  const q = h('input', { type: 'search', className: 'find', autocomplete: 'off', placeholder: 'Name, ticket number' + (isManager() ? ' or phone' : ' or role'), 'aria-label': 'Search by name, ticket number' + (isManager() ? ', role, email or phone' : ' or role') }), list = h('div'), note = h('p', { className: 'bad', role: 'status' }); let turn = 0, timer; const mineOnly = [me.user_id, ev.id, ev.role].join();
+  const draw = (l) => show(list, l.length ? l.map((p) => h('button', { className: 'card', onclick: () => guest(p, load) }, stub(short(p.ticket_no)), h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, commas(p.category)),
+        isManager() && p.email && ['pending', 'failed'].includes(p.email_status) && h('span', { className: p.email_status === 'failed' ? 'bad' : 'soft' }, p.email_status === 'failed' ? 'Email failed' : 'Email to send')), arrivedPill(p))) : h('p', {}, 'Nobody found.'));
   const load = async () => {
-    const mine = ++turn;
-    try {
-      const l = await inEvent('search_attendees', { p_q: q.value.trim(), p_limit: 5000 }); if (mine !== turn) return;
-      show(list, l.length ? l.map((p) => h('button', { className: 'card', onclick: () => guest(p, load) }, stub(short(p.ticket_no)), h('div', { className: 'grow' }, h('b', {}, p.name), h('span', { className: 'soft' }, commas(p.category)),
-        isManager() && p.email && p.email_status !== 'sent' && h('span', { className: p.email_status === 'failed' ? 'bad' : 'soft' }, p.email_status === 'failed' ? 'Email failed' : 'Email to send')), arrivedPill(p))) : h('p', {}, 'Nobody found.'));
-    } catch (e) { if (mine === turn) show(list, h('p', { className: 'bad' }, e.message)); }
+    const mine = ++turn, here = screen_, want = q.value.trim();
+    try { const l = await inEvent('search_attendees', { p_q: q.value.trim(), p_limit: 5000 }); if (!want && here === screen_) guests = { of: mineOnly, people: l }; if (mine !== turn) return; note.textContent = ''; draw(l); }
+    catch (e) {
+      if (!(e instanceof Offline)) guests = {}; if (mine !== turn) return; const old = e instanceof Offline && guests.of === mineOnly;
+      note.textContent = old ? 'No connection. This list may be old. Check in by name needs internet, so write the name on paper.' : e.message; if (old) draw(findIn(guests.people, want)); else show(list);
+    }
   };
   q.oninput = () => { clearTimeout(timer); timer = setTimeout(load, 300); }; leave.push(() => { clearTimeout(timer); turn = -1e9; });
-  box.append(q, list); load(); return load;
+  box.append(q, note, list); load(); return load;
 }
 
 function guest(p, reload) {
-  const act = (fn, args = {}) => d.run(async () => { const o = await inEvent(fn, { p_attendee: p.id, ...args }); if (o?.result === 'invalid') throw new Error(o.message); if (fn === 'manual_checkin') beep(o.result === 'ok'); }, reload);
+  let was = false, lost = false; // was: they were in already, maybe since this list was loaded. lost: our own first tap got no answer
+  const act = (fn, args = {}) => d.run(async () => { const o = await inEvent(fn, { p_attendee: p.id, ...args }).catch((e) => { lost ||= e instanceof Offline && fn === 'manual_checkin'; throw e; }); if (o?.result === 'invalid') throw new Error(o.message); was = o?.result === 'already'; if (fn === 'manual_checkin' && !was) beep(true); },
+    () => { reload(); if (was) result('warn', lost ? 'Already checked in' : 'Already entered', `${p.name} · ${p.ticket_no}`, lost ? 'Maybe by your first tap, when the connection was lost.' : 'Someone checked this person in before you.', 'Check their ID before letting them in.'); });
   const b = (label, onclick, cls = '') => h('button', { onclick, className: cls }, label); let sure = false;
   const d = dialog(p.name, [h('p', {}, `${p.ticket_no}, ${commas(p.category)}`), h('p', {}, p.arrived_at ? 'Arrived at ' + time(p.arrived_at) : 'Not arrived yet'), isManager() && contact(p), h('div', { className: 'stack' },
     ev.role !== 'viewer' && !p.arrived_at && p.status !== 'void' && b('Check in now (no QR)', () => act('manual_checkin', { p_device: keep.get('device') })),
@@ -10934,8 +10944,9 @@ function competitions(box) {
 async function member(u, areas, reload) {
   const here = screen_; let known; try { known = await competitionNames(); if (here !== screen_) return; } catch (e) { if (here !== screen_) return; return dialog('Not opened', [h('p', {}, e.message)], closeButton()); }
   const g = u.guest, mine = areasOf(g), self = u.user_id === me.user_id, fresh = u.user_id && !u.role && !u.is_admin;
+  const shown = (at) => [...at, u.name].join(', '); // two people in one area must not share a name, or their cash totals look the same
   let [role, theirs] = fresh ? suggestJob(g, mine, known) : [u.role || '', u.competitions || []];
-  const [ll, label] = input('Name shown (e.g. Desk 2, Counter 1)', u.label || (fresh ? mine.join(', ') : '')), [vl, vendor] = input('Vendor / stall name', u.vendor), comps = choices(known, theirs), [nl, other] = input('Another area', '');
+  const [ll, label] = input('Name shown (e.g. Desk 2, Counter 1)', u.label || (fresh ? shown(mine) : '')), [vl, vendor] = input('Vendor / stall name', u.vendor), comps = choices(known, theirs), [nl, other] = input('Another area', '');
   const cBox = h('div', {}, h('h2', {}, 'Competitions they lead or help with'), h('p', { className: 'soft' }, known.length ? 'They see the phone and email of these competitors.' : 'None yet. Add them in People, under Competitions.'), comps);
   const tick = (text, checked) => { const c = h('input', { type: 'checkbox', checked, disabled: self }); return [h('label', { className: 'tick' }, c, text), c]; };
   const [al, admin] = tick('Admin (full access to everything)', !!u.is_admin), [ol, active] = tick('Account active', !!u.active);
@@ -10947,7 +10958,7 @@ async function member(u, areas, reload) {
   const place = choices(areas, mine, false, () => {
     if (!u.user_id || !follows) return;
     const now = place.chosen(); let name;
-    [role, theirs, name] = String([...now].sort()) === String([...mine].sort()) ? first : [...suggestJob(g, now, known), !first[2] || first[2] === mine.join(', ') ? now.join(', ') : first[2]];
+    [role, theirs, name] = String([...now].sort()) === String([...mine].sort()) ? first : [...suggestJob(g, now, known), !first[2] || first[2] === shown(mine) ? shown(now) : first[2]];
     comps.set(theirs); label.value = name; fit();
   });
   const newAreas = () => [...place.chosen(), ...other.value.split(',').map((x) => x.trim()).filter(Boolean)];
@@ -11003,7 +11014,7 @@ const endSession = (token) => { call('/auth/v1/logout?scope=local', {}, token).c
 function signOut(message = '') {
   // Tell the server too, so this sign-in cannot be used again.
   if (session && !message) endSession(session.access);
-  book = {}; scans.problems.length = 0; $('paper').replaceChildren(); // no names stay behind for the next person on this device
+  book = {}; guests = {}; scans.problems.length = 0; $('paper').replaceChildren(); // no names stay behind for the next person on this device
   session = me = ev = renewing = null; busy = false; Object.keys(sessionStorage).filter((k) => k.startsWith(SPACE)).forEach((k) => sessionStorage.removeItem(k)); login(message);
 }
 /** Email first. Then a new person creates a password, and everyone else types theirs. step: '' the email, 'new', 'old', or 'ask' when the server could not say which. */
@@ -11032,7 +11043,7 @@ function login(message = '', step = '', mail = '') {
   if (step) (create ? name : pass).focus();
 }
 function pickEvent() { ev = null; tab = ''; clear(); nav.hidden = true; if (!history.state) spare(); view.append(head('Choose an event', me.email), ...me.events.map((e) => h('button', { className: 'card', onclick: () => { ev = e; open(''); scans.send(); packSales.send(); } }, h('b', {}, e.name), roleName(e.role))), h('button', { onclick: () => signOut() }, 'Sign out')); }
-function noAccess() { ev = null; tab = ''; clear(); nav.hidden = true; if (!history.state) spare(); view.append(head('Waiting for access'), h('p', {}, `You're signed in as ${me?.email || 'a team member'}. Ask an admin to give you a job for the event, then tap Refresh.`), h('div', { className: 'row' }, h('button', { onclick: () => load().catch((e) => alert(e.message)) }, 'Refresh'), h('button', { onclick: () => signOut() }, 'Sign out'))); }
+function noAccess() { guests = {}; ev = null; tab = ''; clear(); nav.hidden = true; if (!history.state) spare(); view.append(head('Waiting for access'), h('p', {}, `You're signed in as ${me?.email || 'a team member'}. Ask an admin to give you a job for the event, then tap Refresh.`), h('div', { className: 'row' }, h('button', { onclick: () => load().catch((e) => alert(e.message)) }, 'Refresh'), h('button', { onclick: () => signOut() }, 'Sign out'))); }
 async function load() {
   me = await rpc('my_access');
   if (!me?.active || !me.events.length) return noAccess();
